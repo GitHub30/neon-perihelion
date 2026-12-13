@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+
+# AI / LLM crawlers explicitly welcomed (AIO / AEO / GEO / LLMO)
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://github30.github.io/neon-perihelion/sitemap.xml
+# LLMs context: https://github30.github.io/neon-perihelion/llms.txt

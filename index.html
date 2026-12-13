@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PERIHELION — WebGPU &amp; Rust/WASM 3D Orbital Fleet Combat</title>
+  <meta name="description" content="Fly 205-ship 3D orbital fleet battles from Low Earth Orbit to Saturn's Rings. Powered by WebGPU, Rust/WebAssembly, Cloudflare D1 global rankings, fullscreen PWA, and mobile touch controls." />
+  <meta name="keywords" content="PERIHELION, 近日点, WebGPU game, WebAssembly, Rust WASM, 3D space combat, orbital fleet battle, Cloudflare D1 leaderboard, PWA space shooter, browser 3D flight game" />
+  <meta name="author" content="neon-perihelion (adapted from ruminotai/perihelion)" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#060b14" />
+  <meta name="color-scheme" content="dark light" />
+
+  <!-- Canonical & Multilingual Alternates (SEO / GEO) -->
+  <link rel="canonical" href="https://github30.github.io/neon-perihelion/" />
+  <link rel="alternate" hreflang="ja" href="https://github30.github.io/neon-perihelion/?lang=ja" />
+  <link rel="alternate" hreflang="en" href="https://github30.github.io/neon-perihelion/?lang=en" />
+  <link rel="alternate" hreflang="zh" href="https://github30.github.io/neon-perihelion/?lang=zh" />
+  <link rel="alternate" hreflang="ko" href="https://github30.github.io/neon-perihelion/?lang=ko" />
+  <link rel="alternate" hreflang="vi" href="https://github30.github.io/neon-perihelion/?lang=vi" />
+  <link rel="alternate" hreflang="x-default" href="https://github30.github.io/neon-perihelion/" />
+
+  <!-- Open Graph (OGP) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PERIHELION" />
+  <meta property="og:title" content="PERIHELION — WebGPU &amp; Rust/WASM 3D Orbital Fleet Combat" />
+  <meta property="og:description" content="Command wingmen in 205-ship 3D orbital fleet battles from Low Earth Orbit to Saturn's Rings. Native WebGPU + Rust/WASM, Cloudflare global rankings, 5 languages, mobile touch HUD &amp; fullscreen PWA." />
+  <meta property="og:url" content="https://github30.github.io/neon-perihelion/" />
+  <meta property="og:image" content="https://github30.github.io/neon-perihelion/og-image.png" />
+  <meta property="og:image:secure_url" content="https://github30.github.io/neon-perihelion/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="PERIHELION 3D orbital fleet battle above Earth with starfighter engaging flagship" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="ja_JP" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:locale:alternate" content="ko_KR" />
+  <meta property="og:locale:alternate" content="vi_VN" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PERIHELION — WebGPU &amp; Rust/WASM 3D Orbital Fleet Combat" />
+  <meta name="twitter:description" content="205-ship 3D orbital fleet combat in your browser. Powered by WebGPU, Rust/WASM, Cloudflare D1 rankings, and fullscreen PWA." />
+  <meta name="twitter:image" content="https://github30.github.io/neon-perihelion/og-image.png" />
+  <meta name="twitter:image:alt" content="PERIHELION 3D orbital fleet battle artwork" />
+
+  <!-- PWA & Icons -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PERIHELION" />
+
+  <!-- LLMO / AI Discovery -->
+  <link rel="alternate" type="text/plain" title="LLMs Context" href="./llms.txt" />
+
+  <!-- Structured Data: VideoGame + WebApplication + FAQPage + HowTo (SEO / AIO / AEO / GEO / LLMO) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": ["VideoGame", "WebApplication"],
+        "@id": "https://github30.github.io/neon-perihelion/#app",
+        "name": "PERIHELION",
+        "alternateName": ["PERIHELION 近日点", "Neon Perihelion"],
+        "url": "https://github30.github.io/neon-perihelion/",
+        "image": "https://github30.github.io/neon-perihelion/og-image.png",
+        "description": "High-performance 3D orbital fleet combat web game featuring up to 205 simultaneous spacecraft across 5 operations from Low Earth Orbit to Saturn's Rings. Engineered in Rust/WebAssembly and WebGPU with Cloudflare D1 global rankings and fullscreen PWA support.",
+        "applicationCategory": "GameApplication",
+        "genre": ["Space Combat Simulation", "3D Action Shooter", "Flight Combat"],
+        "gamePlatform": ["Web Browser", "WebGPU", "WebAssembly", "Progressive Web App"],
+        "operatingSystem": "Any (Windows, macOS, Linux, iOS, Android)",
+        "playMode": "SinglePlayer",
+        "inLanguage": ["ja", "en", "zh", "ko", "vi"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "availability": "https://schema.org/InStock"
+        },
+        "softwareRequirements": "Modern web browser with WebAssembly and WebGPU or WebGL2",
+        "isBasedOn": "https://github.com/ruminotai/perihelion",
+        "codeRepository": "https://github.com/GitHub30/neon-perihelion",
+        "license": "https://opensource.org/licenses/MIT",
+        "featureList": [
+          "Rust compiled to WebAssembly 205-ship 3D fleet AI and flight physics",
+          "Native WebGPU (WGSL) instanced PBR renderer with automatic WebGL2 fallback",
+          "5 Orbital Operations: BLUE HOUR, RED SHIFT, LAST LIGHT, SABLE LINE, AFTERBURN",
+          "3 Playable Spacecraft (KESTREL, NEEDLE, HARRIER) with 4 custom liveries",
+          "Cloudflare Workers and D1 global leaderboard with HMAC-SHA256 session verification",
+          "10-second rewind replay and photo mode with PNG screenshot export",
+          "Fullscreen Progressive Web App (PWA) with offline Service Worker caching",
+          "Responsive Mobile, Tablet, and PC layout with multi-touch flight controls UI",
+          "5-language switcher (Japanese, English, Chinese, Korean, Vietnamese) defaulting to browser locale"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://github30.github.io/neon-perihelion/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do you play PERIHELION in the browser?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Select an operation (01 BLUE HOUR through 05 AFTERBURN), spacecraft (KESTREL, NEEDLE, or HARRIER), difficulty, and fleet scale up to 205 ships, then click Launch Sortie. Hold Space (or TRACK on mobile) to auto-track your target, Left Click to fire cannons, Right Click to launch homing missiles at full lock, Q to barrel-roll evade, E for EMP pulse, and 1/2/3 to command wingmen KITE and ROOK."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does PERIHELION work on mobile devices and offline as a PWA?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. On touch devices PERIHELION automatically renders a multi-touch flight HUD with a virtual analog stick, fire, auto-track, homing missiles, boost, evade, EMP pulse, target cycle, and wingman order controls. It installs as a fullscreen Progressive Web App and runs offline via Service Worker caching."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What technology powers PERIHELION Web?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The flight physics, 205-ship fleet AI, procedural 3D spacecraft meshes, and 10-second rewind replay ring buffer run in compiled Rust/WebAssembly. Graphics render via native WebGPU WGSL shaders with seamless WebGL2 fallback, audio is synthesized in Web Audio API, and the global leaderboard runs on Cloudflare Workers and D1."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are global rankings verified on Cloudflare?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When a sortie launches, the Cloudflare Worker issues a short-lived HMAC-SHA256 signed session token tied to operation, spacecraft, difficulty, and fleet scale. Upon score submission, the Worker checks signature validity, elapsed wall-clock duration, single-use run ID, plausible score bounds, and per-IP rate limits before saving to Cloudflare D1."
+            }
+          }
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "@id": "https://github30.github.io/neon-perihelion/#howto",
+        "name": "How to launch your first PERIHELION orbital sortie",
+        "description": "Quickstart flight checklist for PERIHELION 3D orbital fleet combat.",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "name": "Select Operation and Spacecraft",
+            "text": "Choose Operation 01 BLUE HOUR and standard fighter KESTREL (or NEEDLE / HARRIER), pick your livery, difficulty, and fleet scale (83, 133, or 205 ships)."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Engage and Track Targets",
+            "text": "Click Launch Sortie. Hold Space (or TRACK on mobile) to track targets, hold Left Click to fire cannons, and press Right Click once the target ring turns amber to launch homing missiles."
+          },
+          {
+            "@type": "HowToStep",
+            "name": "Destroy Flagship Core and Submit Global Score",
+            "text": "Close within 1,720 meters to destroy shield relays and the exposed central core, evade red warning beams with Q, evacuate past 1,800 meters within 26 seconds, and register your pilot callsign on the Cloudflare global ranking."
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <!-- Instant Theme Boot (Zero FOUC) -->
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem('perihelion_theme');
+        var t = s === 'light' || s === 'dark' ? s : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="brand-group">
+      <a href="#top" id="brand-link" class="brand-link" aria-label="PERIHELION Home">
+        <svg class="brand-emblem" viewBox="0 0 36 36" width="28" height="28" aria-hidden="true">
+          <path d="M8.4 25.6A13 13 0 0 1 23.4 6.2" fill="none" stroke="var(--accent-amber)" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M29.8 13.8A13 13 0 0 1 13.6 30.2" fill="none" stroke="var(--accent-amber)" stroke-width="2.6" stroke-linecap="round"/>
+          <polygon points="7,28 24,6 19,18" fill="var(--accent-amber)"/>
+          <polygon points="24,6 26,24 20,17" fill="var(--accent-cyan)"/>
+        </svg>
+        <span class="brand-title">PERIHELION</span>
+      </a>
+      <span id="engine-badge" class="engine-tag">WebGPU · Rust/WASM</span>
+    </div>
+
+    <nav class="top-actions" aria-label="Application utilities">
+      <button type="button" id="btn-rank-top" class="icon-btn" aria-label="Global Ranking">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M8 21h8m-4-4v4M6 4h12v4a6 6 0 0 1-12 0V4Zm0 2H3v2a3 3 0 0 0 3 3m12-5h3v2a3 3 0 0 1-3 3"/>
+        </svg>
+        <span id="btn-rank-top-label" class="btn-label-desktop">Global Ranking</span>
+      </button>
+
+      <button type="button" id="btn-install-pwa" class="icon-btn" hidden aria-label="Install App">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+        <span id="btn-install-label" class="btn-label-desktop">Install App</span>
+      </button>
+
+      <button type="button" id="fullscreen-toggle" class="icon-btn" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+      </button>
+
+      <button type="button" id="theme-toggle" class="icon-btn" aria-label="Toggle Theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+      </button>
+
+      <div class="lang-menu-wrap">
+        <button type="button" id="lang-trigger" class="lang-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="lang-dropdown" aria-label="Select Language: English">
+          <svg class="flag-icon" viewBox="0 0 24 16" width="20" height="14" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#fff"/><path d="M0 0h24v1.6H0zm0 3.2h24v1.6H0zm0 3.2h24v1.6H0zm0 3.2h24v1.6H0zm0 3.2h24v1.6H0zm0 1.6h24v1.6H0z" fill="#b22234"/><rect width="10.5" height="8.5" fill="#3c3b6e"/></svg>
+          <span>English</span>
+          <svg class="lang-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+        </button>
+        <div id="lang-dropdown" class="lang-dropdown" role="listbox" aria-label="Languages" hidden></div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section id="viewport-stage" class="viewport-stage" aria-label="PERIHELION 3D Orbital Combat Viewport">
+      <div class="canvas-stack">
+        <canvas id="gl-canvas" aria-label="3D Orbital Fleet Combat Canvas"></canvas>
+        <canvas id="hud-canvas" aria-hidden="true"></canvas>
+      </div>
+
+      <div id="fps-badge" class="fps-badge" hidden aria-live="off">60 FPS</div>
+
+      <div id="flight-quick-bar" class="flight-quick-bar" hidden>
+        <button type="button" id="fq-skip" class="flight-quick-btn" hidden>Skip</button>
+        <button type="button" id="fq-cam" class="flight-quick-btn">Camera</button>
+        <button type="button" id="fq-photo" class="flight-quick-btn">Replay</button>
+        <button type="button" id="fq-pause" class="flight-quick-btn">Pause</button>
+      </div>
+
+      <div id="mobile-controls" class="mobile-controls" hidden></div>
+      <div id="mode-toolbar" class="mode-toolbar" hidden></div>
+
+      <!-- Hangar / Sortie Configuration Overlay -->
+      <div id="hangar-overlay" class="hangar-overlay">
+        <div class="hangar-panel">
+          <p id="hero-kicker-text" class="hero-kicker">3D Orbital Fleet Combat</p>
+          <h1 class="hero-title">PERIHELION</h1>
+          <p id="hero-desc" class="hero-sub">Command wingmen and fly 205-ship 3D orbital fleet battles from Low Earth Orbit to Saturn’s Rings. Built with Rust/WebAssembly and WebGPU for native-speed browser performance.</p>
+
+          <div class="config-grid">
+            <div class="config-row">
+              <div class="config-label-row">
+                <span id="lbl-operation" class="config-label">Operation</span>
+                <span class="config-meta">01 – 05</span>
+              </div>
+              <div id="op-selector" class="seg-group cols-5" role="group" aria-labelledby="lbl-operation">
+                <button type="button" class="seg-btn" data-op="0" aria-pressed="true"><span>01</span><span class="seg-sub">BLUE HOUR</span></button>
+                <button type="button" class="seg-btn" data-op="1" aria-pressed="false"><span>02</span><span class="seg-sub">RED SHIFT</span></button>
+                <button type="button" class="seg-btn" data-op="2" aria-pressed="false"><span>03</span><span class="seg-sub">LAST LIGHT</span></button>
+                <button type="button" class="seg-btn" data-op="3" aria-pressed="false"><span>04</span><span class="seg-sub">SABLE LINE</span></button>
+                <button type="button" class="seg-btn" data-op="4" aria-pressed="false"><span>05</span><span class="seg-sub">AFTERBURN</span></button>
+              </div>
+            </div>
+
+            <div class="mission-brief-box">
+              <div class="mission-brief-head">
+                <span id="mission-sector" class="mission-sector">01 BLUE HOUR — Low Earth Orbit</span>
+                <span id="mission-best" class="mission-best">Personal Best: 0000000</span>
+              </div>
+              <p id="mission-brief" class="mission-brief-text">Break the enemy screen, defeat Black Flight, and shatter flagship CROWN.</p>
+            </div>
+
+            <div class="config-row">
+              <span id="lbl-craft" class="config-label">Spacecraft</span>
+              <div id="craft-selector" class="seg-group cols-3" role="group" aria-labelledby="lbl-craft">
+                <button type="button" class="seg-btn" data-craft="0" aria-pressed="true"><span>KESTREL</span></button>
+                <button type="button" class="seg-btn" data-craft="1" aria-pressed="false"><span>NEEDLE</span></button>
+                <button type="button" class="seg-btn" data-craft="2" aria-pressed="false"><span>HARRIER</span></button>
+              </div>
+            </div>
+
+            <div class="config-row">
+              <span id="lbl-livery" class="config-label">Livery</span>
+              <div id="livery-swatches" class="livery-swatches" role="group" aria-labelledby="lbl-livery">
+                <button type="button" class="swatch-btn" data-liv="0" aria-pressed="true"><span class="swatch-dot" style="background:#e6eef5"></span><span>AURORA</span></button>
+                <button type="button" class="swatch-btn" data-liv="1" aria-pressed="false"><span class="swatch-dot" style="background:#1d6fa8"></span><span>NOCTURNE</span></button>
+                <button type="button" class="swatch-btn" data-liv="2" aria-pressed="false"><span class="swatch-dot" style="background:#d93223"></span><span>VERMILION</span></button>
+                <button type="button" class="swatch-btn" data-liv="3" aria-pressed="false"><span class="swatch-dot" style="background:#b8cddc"></span><span>WHITEOUT</span></button>
+              </div>
+            </div>
+
+            <div class="config-split">
+              <div class="config-row">
+                <span id="lbl-difficulty" class="config-label">Difficulty</span>
+                <div id="diff-selector" class="seg-group cols-3" role="group" aria-labelledby="lbl-difficulty">
+                  <button type="button" class="seg-btn" data-diff="0" aria-pressed="true"><span>CADET</span></button>
+                  <button type="button" class="seg-btn" data-diff="1" aria-pressed="false"><span>PILOT</span></button>
+                  <button type="button" class="seg-btn" data-diff="2" aria-pressed="false"><span>ACE</span></button>
+                </div>
+              </div>
+              <div class="config-row">
+                <span id="lbl-fleet" class="config-label">Fleet Scale</span>
+                <div id="fleet-selector" class="seg-group cols-3" role="group" aria-labelledby="lbl-fleet">
+                  <button type="button" class="seg-btn" data-pop="0" aria-pressed="false"><span>83 ships</span></button>
+                  <button type="button" class="seg-btn" data-pop="1" aria-pressed="false"><span>133 ships</span></button>
+                  <button type="button" class="seg-btn" data-pop="2" aria-pressed="true"><span>205 ships</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-cta-row">
+            <button type="button" id="btn-launch" class="btn-primary">
+              <span id="btn-launch-text">Launch Sortie</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" id="btn-rank-hangar" class="btn-secondary">Global Ranking</button>
+          </div>
+
+          <div class="hangar-sub-actions">
+            <button type="button" id="btn-cinema" class="sub-action-btn">Watch Fleet</button>
+            <button type="button" id="btn-archive" class="sub-action-btn">Craft Archive</button>
+            <button type="button" id="btn-manual" class="sub-action-btn">Controls</button>
+            <button type="button" id="btn-options" class="sub-action-btn">Options</button>
+          </div>
+        </div>
+
+        <aside class="craft-spec-card" aria-label="Selected Spacecraft Specifications">
+          <div class="craft-spec-head">
+            <h2 id="craft-spec-name" class="craft-spec-name">KESTREL</h2>
+            <span id="craft-spec-code" class="craft-spec-code">A-01</span>
+          </div>
+          <p id="craft-spec-role" class="craft-spec-role">Air Superiority / Balanced</p>
+          <p id="craft-spec-desc" class="craft-spec-desc">120 HP · 440 m/s boost. Balanced agility and firepower for any theater.</p>
+          <div class="stat-bars">
+            <div class="stat-row">
+              <span id="lbl-stat-speed">Speed</span>
+              <div class="stat-track"><div id="bar-speed" class="stat-fill" style="width:77%"></div></div>
+              <span id="val-speed" class="stat-val">77</span>
+            </div>
+            <div class="stat-row">
+              <span id="lbl-stat-turn">Agility</span>
+              <div class="stat-track"><div id="bar-turn" class="stat-fill" style="width:76%"></div></div>
+              <span id="val-turn" class="stat-val">76</span>
+            </div>
+            <div class="stat-row">
+              <span id="lbl-stat-armor">Armor</span>
+              <div class="stat-track"><div id="bar-armor" class="stat-fill" style="width:65%"></div></div>
+              <span id="val-armor" class="stat-val">65</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="info-section" class="info-section" aria-label="Operations, Craft, Architecture and FAQ">
+      <div class="info-container">
+        <h2 class="info-heading">PERIHELION Web — Operations, Craft &amp; Architecture</h2>
+        <div>
+          <h3 class="info-subhead">Five Orbital Operations</h3>
+          <div class="info-cards-grid">
+            <article class="info-card"><h3>01 BLUE HOUR</h3><div class="card-meta">Low Earth Orbit</div><p>Break the enemy screen, defeat Black Flight, and shatter flagship CROWN.</p></article>
+            <article class="info-card"><h3>02 RED SHIFT</h3><div class="card-meta">Mars Asteroid Belt</div><p>Defend carrier ARK, recover 5 distress beacons, and disable BASTION.</p></article>
+            <article class="info-card"><h3>03 LAST LIGHT</h3><div class="card-meta">Jupiter Orbital Fortress</div><p>Thread 5 orbital gates, destroy HALO power nodes, and expose ORACLE.</p></article>
+            <article class="info-card"><h3>04 SABLE LINE</h3><div class="card-meta">Saturn Ring Front</div><p>Escort 4 allied warships, sink enemy cruisers, and topple twin-tower REGENT.</p></article>
+            <article class="info-card"><h3>05 AFTERBURN</h3><div class="card-meta">Endless Intercept</div><p>Hold against escalating reinforcement waves and chase the global high score.</p></article>
+          </div>
+        </div>
+        <div>
+          <h3 class="info-subhead">Three Playable Spacecraft</h3>
+          <div class="info-cards-grid">
+            <article class="info-card"><h3>A-01 KESTREL</h3><div class="card-meta">Air Superiority / Balanced</div><p>120 HP · 440 m/s boost. Balanced agility and firepower for any theater.</p></article>
+            <article class="info-card"><h3>A-02 NEEDLE</h3><div class="card-meta">High-Speed Interceptor</div><p>86 HP · 535 m/s boost. Razor turn rate and rapid 1.65s evade roll.</p></article>
+            <article class="info-card"><h3>A-03 HARRIER</h3><div class="card-meta">Heavy Assault Gunship</div><p>186 HP · 360 m/s boost. Quad cannons, 5 homing missiles, fast EMP pulse.</p></article>
+          </div>
+        </div>
+        <div>
+          <h3 class="info-subhead">High-Performance Web Architecture</h3>
+          <article class="info-card"><p>All 205-ship fleet AI, flight dynamics, procedural 3D hull meshes, and 10-second rewind snapshots execute inside a compiled Rust/WebAssembly module with zero per-frame allocations. Rendering runs on native WebGPU (WGSL) with an automatic feature-matched WebGL2 fallback. Global rankings run on Cloudflare Workers + D1 with HMAC-SHA256 signed sortie tokens.</p></article>
+        </div>
+        <div>
+          <h3 class="info-subhead">Frequently Asked Questions</h3>
+          <div class="faq-list">
+            <details class="faq-item"><summary>Can I play PERIHELION Web offline as a fullscreen PWA?</summary><p>Yes. Install PERIHELION via your browser’s Add to Home Screen / Install prompt for fullscreen offline play powered by Service Worker caching.</p></details>
+            <details class="faq-item"><summary>Does PERIHELION work on phones and tablets?</summary><p>Yes. Touch devices automatically display an ergonomic mobile flight HUD with a virtual analog stick, auto-track button, cannons, missiles, boost, evade, EMP pulse, and wingman orders.</p></details>
+            <details class="faq-item"><summary>What if my browser does not support WebGPU yet?</summary><p>PERIHELION automatically falls back to a feature-matched WebGL2 renderer (and Canvas2D safety renderer), while keeping the full Rust/WebAssembly physics engine active.</p></details>
+            <details class="faq-item"><summary>How does the Cloudflare global ranking prevent fake scores?</summary><p>Each sortie acquires a short-lived HMAC-SHA256 signed session token from our Cloudflare Worker. On submission, the server verifies signature integrity, real elapsed time, kill/score bounds, single-use run IDs, and rate limits before writing to D1.</p></details>
+          </div>
+        </div>
+        <footer class="site-footer">
+          <div><strong>Credits &amp; Attribution:</strong> Inspired by and adapted from ruminotai/perihelion (MIT License). Re-engineered for the modern web using Rust/WASM, WebGPU/WebGL2 procedural planetary shaders, Web Audio synthesis, and Cloudflare D1 rankings.</div>
+          <div>
+            <a href="https://github.com/ruminotai/perihelion" target="_blank" rel="noopener noreferrer">ruminotai/perihelion</a> ·
+            <a href="https://github.com/GitHub30/neon-perihelion" target="_blank" rel="noopener noreferrer">GitHub30/neon-perihelion</a> ·
+            <a href="./llms.txt">llms.txt</a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-root" hidden></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

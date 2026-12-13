@@ -1,0 +1,13 @@
+PERIHELION (Web Edition / neon-perihelion)
+
+Original upstream project:
+  ruminotai/perihelion — https://github.com/ruminotai/perihelion
+  Copyright (c) 2026 ruminotai, licensed under the MIT License.
+
+Web re-engineering (Rust/WebAssembly, WebGPU WGSL / WebGL2 shaders, procedural
+planetary rendering, procedural Web Audio synthesis, responsive UI, PWA, and
+Cloudflare Workers + D1 ranking backend) is licensed under the MIT License.
+
+No third-party copyrighted texture maps, font binaries, or audio files from the
+upstream Windows release are redistributed in this web edition; all planets,
+stars, 3D meshes, and audio effects are procedurally generated at runtime.

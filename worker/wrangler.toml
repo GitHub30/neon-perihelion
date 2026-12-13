@@ -1,0 +1,8 @@
+name = "neon-perihelion-ranking"
+main = "index.js"
+compatibility_date = "2026-04-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "neon-perihelion-ranking"
+database_id = "345ebb9f-7343-43a9-b533-b079cec678e4"

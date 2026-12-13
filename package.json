@@ -1,0 +1,20 @@
+{
+  "name": "neon-perihelion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PERIHELION — High-performance WebGPU & Rust/WebAssembly 3D Orbital Fleet Combat Web App",
+  "scripts": {
+    "build:wasm": "cargo build --manifest-path crates/perihelion-core/Cargo.toml --target wasm32-unknown-unknown --release && cp crates/perihelion-core/target/wasm32-unknown-unknown/release/perihelion_core.wasm public/perihelion_core.wasm",
+    "dev": "vite",
+    "build": "npm run build:wasm && tsc --noEmit && vite build",
+    "build:web": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.60",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

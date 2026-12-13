@@ -1,0 +1,26 @@
+# PERIHELION — Full Technical & Gameplay Reference for LLMs
+
+## Overview
+PERIHELION (Neon Perihelion) is a browser-native 3D orbital fleet combat web application inspired by `ruminotai/perihelion` (C++20 / OpenGL 4.5, MIT License). It brings the entire 5-operation, 205-ship orbital warfare experience directly to desktop, tablet, and mobile browsers with zero install required and offline Fullscreen PWA capability.
+
+## Core Technology Stack
+1. **Rust -> WebAssembly (`crates/perihelion-core`)**:
+   - Compiled to `wasm32-unknown-unknown` with `opt-level = 3`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
+   - Zero-copy flat typed-array bridge exposing procedural 3D vertices, per-frame model-sorted instance matrices, GPU-expanded FX primitives, projected 2D HUD markers, radar blips, and audio trigger events.
+   - Simulates up to 205 active fighters, 32 capital ships, orbital ring structures, 200+ asteroids/ring ice chunks, boss fortresses, homing missiles, capital ship laser traps, explosions, contrails, and a 120-frame (10-second) rewind replay ring buffer.
+2. **WebGPU (WGSL) + WebGL2 (GLSL ES 3.00) Rendering**:
+   - Pipeline 1: Fullscreen ray-traced procedural planet & space sky (Earth continents/oceans/clouds/night city lights, Mars canyons, Jupiter storms, Saturn bands & translucent Cassini rings with shadow casting, Milky Way starfield, hyperspace slip).
+   - Pipeline 2: Instanced PBR spacecraft and capital hull rendering with 4 hero liveries (`AURORA`, `NOCTURNE`, `VERMILION`, `WHITEOUT`), cockpit glass Fresnel reflections, Saturn crystalline ice asteroids, and emissive engines.
+   - Pipeline 3: Single-draw-call instanced additive FX for lasers, homing missiles, capital beams, shockwave rings, explosion fireballs, EMP spheres, and anamorphic lens flares.
+3. **Cloudflare Workers + D1 Global Leaderboard (`worker/index.js`)**:
+   - `GET /api/health` — Service health check.
+   - `POST /api/session` — Issues HMAC-SHA256 signed sortie session token bound to operation, spacecraft, difficulty, and fleet scale.
+   - `GET /api/rankings?operation=all|0..4&difficulty=all|0..2&limit=50` — Returns top pilot rankings from Cloudflare D1.
+   - `POST /api/rankings` — Verifies HMAC signature, real wall-clock duration, single-use `run_id`, plausible score/kill bounds, callsign sanitization, and per-IP rate limiting before storing to D1.
+4. **Controls**:
+   - Desktop: Mouse/Arrows steer, `Space` (hold) auto-track target, `LMB`/`J` fire, `RMB`/`K` homing missiles (at 100% lock), `Tab` switch target, `W/S` throttle, `A/D` strafe, `Shift` boost, `Q` evade roll, `E` EMP pulse (+25 shield & 3s enemy stun), `1/2/3` wingman orders (`KITE` & `ROOK`), `R` Saturn fleet repair, `C` camera cycle, `V` 10s rewind & photo mode, `F11` fullscreen, `Esc`/`P` pause.
+   - Mobile / Touch: Automatic multi-touch HUD featuring left virtual analog stick, wingman/repair chips, and right combat cluster (`FIRE`, `TRACK`, `MSL`, `BOOST`, `EVADE`, `PULSE`, `TGT`).
+
+## License & Attribution
+- Licensed under the MIT License.
+- Adapted from `ruminotai/perihelion` (Copyright (c) 2026 ruminotai, MIT License).

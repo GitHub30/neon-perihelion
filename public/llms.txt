@@ -1,0 +1,29 @@
+# PERIHELION (Neon Perihelion)
+
+> High-performance WebGPU & Rust/WebAssembly 3D orbital fleet combat web application adapted from [ruminotai/perihelion](https://github.com/ruminotai/perihelion), deployed on GitHub Pages with Cloudflare Workers + D1 global rankings and fullscreen PWA support.
+
+## Live App & Source
+- Play Online: https://github30.github.io/neon-perihelion/
+- Source Repository: https://github.com/GitHub30/neon-perihelion
+- Original Upstream Game: https://github.com/ruminotai/perihelion (MIT License)
+- Global Ranking API: https://neon-perihelion-ranking.6j.workers.dev/api/rankings
+- Extended Reference: https://github30.github.io/neon-perihelion/llms-full.txt
+
+## Key Capabilities
+- **Engine**: 205-ship 3D fleet combat simulation, wingman AI, procedural 3D spacecraft/fortress mesh builder, and 10-second rewind replay ring buffer compiled from Rust to `wasm32-unknown-unknown` WebAssembly (~85 KB gzipped).
+- **Graphics**: Native WebGPU (WGSL) 3D renderer with procedural planetary shaders (Earth, Mars, Jupiter, Saturn with Cassini rings), instanced PBR hulls, 4 hero liveries, and single-draw-call additive FX — with automatic WebGL2 fallback.
+- **Global Rankings**: Cloudflare Workers + D1 SQL leaderboard featuring HMAC-SHA256 signed sortie tokens, replay-prevention unique run IDs, plausibility validation, and per-IP rate limiting.
+- **Internationalization**: 5 languages with flag icons — Japanese (`ja`), English (`en`), Chinese (`zh`), Korean (`ko`), Vietnamese (`vi`) — defaulting automatically to browser locale.
+- **Accessibility & Devices**: Responsive Mobile, Tablet, and PC layouts; automatic multi-touch flight controls UI on mobile/touch devices; Light Mode & Dark Mode; Fullscreen PWA with offline Service Worker caching.
+
+## Operations
+1. `01 BLUE HOUR` (Low Earth Orbit): Intercept enemy fighters, defeat Black Flight, breach flagship CROWN shields, destroy core, evacuate > 1,800 m within 26s.
+2. `02 RED SHIFT` (Mars Asteroid Belt): Defend allied carrier ARK from bombers, recover 5 rescue beacons, disable BASTION refinery furnaces and core.
+3. `03 LAST LIGHT` (Jupiter Orbital Fortress): Intercept 16 fighters, fly through 5 orbital gates, destroy HALO ring generators, destroy ORACLE core.
+4. `04 SABLE LINE` (Saturn Ring Front): Escort 4 allied warships (with `[R]` fleet repair), sink 4 enemy cruisers, defeat reinforcements, destroy REGENT twin towers and core.
+5. `05 AFTERBURN` (Endless Intercept): Escalating infinite waves for Cloudflare global high-score competition.
+
+## Playable Spacecraft
+- `A-01 KESTREL`: Balanced air-superiority fighter (120 HP, 440 m/s boost, dual cannons, 3 homing missiles).
+- `A-02 NEEDLE`: High-speed interceptor (86 HP, 535 m/s boost, rapid turn rate, 1.65s evade roll cooldown).
+- `A-03 HARRIER`: Heavy assault gunship (186 HP, 360 m/s boost, quad cannons, 5 homing missiles, 8.5s EMP pulse cooldown).
