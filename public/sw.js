@@ -1,4 +1,4 @@
-const CACHE_NAME = 'perihelion-pwa-v2';
+const CACHE_NAME = 'perihelion-pwa-v3';
 const PRECACHE = [
   './',
   './index.html',

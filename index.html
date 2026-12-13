@@ -245,6 +245,15 @@
 
       <div id="mobile-controls" class="mobile-controls" hidden></div>
       <div id="mode-toolbar" class="mode-toolbar" hidden></div>
+      <div id="landscape-hint" class="landscape-hint" hidden role="status" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="4" y="6" width="16" height="12" rx="2"/>
+          <path d="M9 3h6M19 9l2 2-2 2"/>
+        </svg>
+        <span id="landscape-hint-text">Rotate to landscape for fullscreen cockpit</span>
+        <button type="button" id="landscape-hint-fs" class="landscape-hint-action">Fullscreen</button>
+        <button type="button" id="landscape-hint-close" class="landscape-hint-close" aria-label="Close">×</button>
+      </div>
 
       <!-- Hangar / Sortie Configuration Overlay -->
       <div id="hangar-overlay" class="hangar-overlay">

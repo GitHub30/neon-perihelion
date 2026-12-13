@@ -85,7 +85,8 @@ export class HudOverlay {
     const W = this.w;
     const H = this.h;
     const midX = W * 0.5;
-    const topSafe = W <= 640 ? 104 : 68;
+    const isShortLandscape = H <= 500 && W > H;
+    const topSafe = isShortLandscape ? 48 : W <= 640 ? 104 : 68;
     const padX = isMobile ? 14 : 28;
     const phase = Math.round(t[0]);
     const score = Math.round(t[1]);
@@ -271,9 +272,9 @@ export class HudOverlay {
     }
 
     // 5. Projected World Markers & Radar Blips
-    const radarR = isMobile ? 42 : 56;
+    const radarR = isMobile ? (isShortLandscape ? 32 : 42) : 56;
     const radarX = isMobile ? W - radarR - 14 : padX + radarR + 6;
-    const radarY = isMobile ? topSafe + 98 : H - radarR - 26;
+    const radarY = isMobile ? topSafe + (isShortLandscape ? 72 : 98) : H - radarR - 26;
 
     // Radar circle
     ctx.save();
@@ -481,12 +482,14 @@ export class HudOverlay {
     }
     if (noticeT > 0 && labels.noticeText) {
       const a = Math.min(1, noticeT * 2);
-      const noticeY = isMobile
-        ? Math.max(H * 0.3, topSafe + (radioT > 0 && H >= 640 ? 216 : 162))
-        : Math.max(H * 0.24, 198);
+      const noticeY = isShortLandscape
+        ? topSafe + 58
+        : isMobile
+          ? Math.max(H * 0.3, topSafe + (radioT > 0 && H >= 640 ? 216 : 162))
+          : Math.max(H * 0.24, 198);
       ctx.save();
       ctx.globalAlpha = a;
-      this.shadowText(labels.noticeText, midX, noticeY, `700 ${isMobile ? 19 : 24}px ui-monospace, monospace`, PAPER, 'center');
+      this.shadowText(labels.noticeText, midX, noticeY, `700 ${isShortLandscape ? 16 : isMobile ? 19 : 24}px ui-monospace, monospace`, PAPER, 'center');
       ctx.restore();
     }
 

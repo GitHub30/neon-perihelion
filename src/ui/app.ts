@@ -160,6 +160,10 @@ export class PerihelionApp {
   private fpsTimer = 0;
   private currentFps = 60;
   private reducedMotion = false;
+  private userExitedFullscreen = false;
+  private wasFullscreen = false;
+  private orientationLockBlocked = false;
+  private landscapeHintDismissed = false;
 
   public constructor() {
     this.loadPersisted();
@@ -198,6 +202,27 @@ export class PerihelionApp {
     window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
     window.addEventListener('touchstart', onFirstGesture, { capture: true, passive: true });
     window.addEventListener('wheel', onFirstGesture, { capture: true, passive: true });
+
+    // Auto-enter landscape fullscreen on the first qualifying user tap/key activation
+    const onFirstFullscreenGesture = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('#fullscreen-toggle, #lang-trigger, #lang-dropdown, #theme-toggle, #landscape-hint-close')) {
+        return;
+      }
+      if (e instanceof KeyboardEvent && (e.key === 'Escape' || e.key === 'Tab')) {
+        return;
+      }
+      window.removeEventListener('pointerdown', onFirstFullscreenGesture, true);
+      window.removeEventListener('keydown', onFirstFullscreenGesture, true);
+      void this.enterLandscapeFullscreen(false);
+    };
+    window.addEventListener('pointerdown', onFirstFullscreenGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onFirstFullscreenGesture, { capture: true, passive: true });
+
+    // If launched as an installed fullscreen/standalone PWA, lock landscape immediately
+    if (window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches) {
+      void this.lockLandscapeOrientation();
+    }
   }
 
   private get t(): TranslationPack {
@@ -567,11 +592,41 @@ export class PerihelionApp {
       this.applyTheme(this.theme === 'dark' ? 'light' : 'dark', true);
     });
 
-    // Fullscreen toggle
+    // Fullscreen & screen orientation handlers
     document.getElementById('fullscreen-toggle')?.addEventListener('click', () => {
       this.toggleFullscreen();
     });
-    document.addEventListener('fullscreenchange', () => this.updateFullscreenBtn());
+    document.getElementById('landscape-hint-fs')?.addEventListener('click', () => {
+      void this.enterLandscapeFullscreen(true);
+    });
+    document.getElementById('landscape-hint-close')?.addEventListener('click', () => {
+      this.landscapeHintDismissed = true;
+      this.updateOrientationHint();
+    });
+
+    const onFullscreenOrOrient = () => {
+      const isFs = this.isFullscreenActive();
+      if (this.wasFullscreen && !isFs) {
+        this.userExitedFullscreen = true;
+        try {
+          screen.orientation?.unlock?.();
+        } catch {
+          // Ignore unlock errors on unsupported browsers
+        }
+      }
+      this.wasFullscreen = isFs;
+      this.updateFullscreenBtn();
+      this.updateOrientationHint();
+      this.handleResize();
+      window.setTimeout(() => {
+        this.updateOrientationHint();
+        this.handleResize();
+      }, 160);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenOrOrient);
+    document.addEventListener('webkitfullscreenchange', onFullscreenOrOrient);
+    window.addEventListener('orientationchange', onFullscreenOrOrient);
+    screen.orientation?.addEventListener?.('change', onFullscreenOrOrient);
 
     // Top Ranking & Hangar Ranking buttons
     document.getElementById('btn-rank-top')?.addEventListener('click', () => this.openLeaderboardModal());
@@ -622,23 +677,104 @@ export class PerihelionApp {
     });
   }
 
+  private isFullscreenActive(): boolean {
+    const doc = document as Document & { webkitFullscreenElement?: Element; msFullscreenElement?: Element };
+    return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement || doc.msFullscreenElement);
+  }
+
+  private async lockLandscapeOrientation(): Promise<void> {
+    const orient = screen.orientation as (ScreenOrientation & { lock?: (mode: string) => Promise<void> }) | undefined;
+    if (!orient || typeof orient.lock !== 'function') {
+      this.orientationLockBlocked = true;
+      this.updateOrientationHint();
+      return;
+    }
+    try {
+      await orient.lock('landscape');
+      this.orientationLockBlocked = false;
+    } catch {
+      try {
+        await orient.lock('landscape-primary');
+        this.orientationLockBlocked = false;
+      } catch {
+        this.orientationLockBlocked = true;
+      }
+    }
+    this.updateOrientationHint();
+  }
+
+  private async enterLandscapeFullscreen(force = false): Promise<void> {
+    if (!force && this.userExitedFullscreen) return;
+    if (force) {
+      this.userExitedFullscreen = false;
+      this.landscapeHintDismissed = false;
+    }
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    if (!this.isFullscreenActive()) {
+      try {
+        if (typeof el.requestFullscreen === 'function') {
+          await el.requestFullscreen({ navigationUI: 'hide' });
+        } else if (typeof el.webkitRequestFullscreen === 'function') {
+          await el.webkitRequestFullscreen();
+        }
+      } catch {
+        // Ignore browser-blocked fullscreen (e.g. iOS Safari non-PWA or restricted frame)
+      }
+    }
+    await this.lockLandscapeOrientation();
+    this.wasFullscreen = this.isFullscreenActive();
+    this.updateFullscreenBtn();
+    this.updateOrientationHint();
+    this.handleResize();
+    window.setTimeout(() => {
+      this.updateOrientationHint();
+      this.handleResize();
+    }, 160);
+  }
+
   private toggleFullscreen(): void {
-    const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
-    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
-    if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
-      void (el.requestFullscreen?.() ?? el.webkitRequestFullscreen?.())?.catch(() => {});
+    const doc = document as Document & { webkitExitFullscreen?: () => Promise<void> };
+    if (!this.isFullscreenActive()) {
+      void this.enterLandscapeFullscreen(true);
     } else {
+      this.userExitedFullscreen = true;
+      try {
+        screen.orientation?.unlock?.();
+      } catch {
+        // Ignore unlock errors on unsupported browsers
+      }
       void (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())?.catch(() => {});
     }
   }
 
   private updateFullscreenBtn(): void {
     const btn = document.getElementById('fullscreen-toggle');
-    if (!btn) return;
-    const isFs = Boolean(document.fullscreenElement);
-    const label = isFs ? this.t.exitFullscreen : this.t.fullscreen;
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
+    if (btn) {
+      const isFs = this.isFullscreenActive();
+      const label = isFs ? this.t.exitFullscreen : this.t.fullscreen;
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+    const hintText = document.getElementById('landscape-hint-text');
+    if (hintText) hintText.textContent = this.t.rotateLandscape;
+    const hintFs = document.getElementById('landscape-hint-fs');
+    if (hintFs) hintFs.textContent = this.t.fullscreen;
+  }
+
+  private updateOrientationHint(): void {
+    const hint = document.getElementById('landscape-hint');
+    if (!hint) return;
+    const isPortrait = window.innerHeight > window.innerWidth + 10;
+    const isImmersive = this.page !== 'menu';
+    const shouldShow =
+      isImmersive &&
+      this.isTouchDevice() &&
+      isPortrait &&
+      !this.landscapeHintDismissed &&
+      (!this.isFullscreenActive() || this.orientationLockBlocked);
+    hint.hidden = !shouldShow;
   }
 
   private syncHangarValues(): void {
@@ -782,10 +918,12 @@ export class PerihelionApp {
       }
       this.audio.updateEngine(0, 0, false);
     }
+    this.updateOrientationHint();
     this.handleResize();
   }
 
   private startSortie(): void {
+    void this.enterLandscapeFullscreen(true);
     this.audio.unlock();
     this.audio.setVolume(this.state.volume * 0.01, this.state.muted);
     this.closeModal();
@@ -863,6 +1001,7 @@ export class PerihelionApp {
   }
 
   private enterGalleryMode(): void {
+    void this.enterLandscapeFullscreen(true);
     this.audio.unlock();
     this.closeModal();
     this.galleryModel = this.state.craft;
@@ -910,6 +1049,7 @@ export class PerihelionApp {
   }
 
   private enterCinemaMode(): void {
+    void this.enterLandscapeFullscreen(true);
     this.audio.unlock();
     this.closeModal();
     const go = () => {
@@ -933,6 +1073,7 @@ export class PerihelionApp {
   }
 
   private enterPhotoMode(fromDebrief: boolean): void {
+    void this.enterLandscapeFullscreen(true);
     this.prevPage = fromDebrief ? 'debrief' : 'play';
     this.photoHudVisible = true;
     this.closeModal();

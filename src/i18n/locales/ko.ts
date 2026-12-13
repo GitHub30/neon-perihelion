@@ -14,6 +14,7 @@ export const KO: TranslationPack = {
   installPwa: '앱 설치',
   fullscreen: '전체 화면',
   exitFullscreen: '전체 화면 종료',
+  rotateLandscape: '가로 모드로 회전하면 전체 화면으로 쾌적하게 플레이할 수 있습니다',
   themeDark: '다크 모드',
   themeLight: '라이트 모드',
   langLabel: '언어 선택',

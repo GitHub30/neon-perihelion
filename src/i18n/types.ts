@@ -54,6 +54,7 @@ export interface TranslationPack {
   installPwa: string;
   fullscreen: string;
   exitFullscreen: string;
+  rotateLandscape: string;
   themeDark: string;
   themeLight: string;
   langLabel: string;

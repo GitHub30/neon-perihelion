@@ -14,6 +14,7 @@ export const ZH: TranslationPack = {
   installPwa: '安装应用',
   fullscreen: '全屏显示',
   exitFullscreen: '退出全屏',
+  rotateLandscape: '请横向旋转设备以获得全屏驾驶舱体验',
   themeDark: '深色模式',
   themeLight: '浅色模式',
   langLabel: '选择语言',

@@ -14,6 +14,7 @@ export const EN: TranslationPack = {
   installPwa: 'Install App',
   fullscreen: 'Fullscreen',
   exitFullscreen: 'Exit Fullscreen',
+  rotateLandscape: 'Rotate to landscape for fullscreen cockpit',
   themeDark: 'Dark Mode',
   themeLight: 'Light Mode',
   langLabel: 'Select Language',

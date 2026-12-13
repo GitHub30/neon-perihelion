@@ -14,6 +14,7 @@ export const VI: TranslationPack = {
   installPwa: 'Cài Đặt Ứng Dụng',
   fullscreen: 'Toàn Màn Hình',
   exitFullscreen: 'Thoát Toàn Màn Hình',
+  rotateLandscape: 'Xoay ngang màn hình để trải nghiệm toàn màn hình tốt nhất',
   themeDark: 'Chế Độ Tối',
   themeLight: 'Chế Độ Sáng',
   langLabel: 'Chọn Ngôn Ngữ',

@@ -14,6 +14,7 @@ export const JA: TranslationPack = {
   installPwa: 'アプリをインストール',
   fullscreen: '全画面表示',
   exitFullscreen: '全画面解除',
+  rotateLandscape: '横画面に回転するとフルスクリーンで快適に操作できます',
   themeDark: 'ダークモード',
   themeLight: 'ライトモード',
   langLabel: '言語を選択',
