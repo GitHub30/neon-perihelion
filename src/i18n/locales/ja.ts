@@ -256,6 +256,6 @@ export const JA: TranslationPack = {
       { q: 'ランキングの不正防止はどうなっていますか？', a: '出撃時にCloudflare WorkerがHMAC-SHA256署名付きセッショントークンを発行し、送信時に経過時間・撃墜数・スコア上限・二重送信防止・レート制限を検証してD1データベースに保存します。' },
     ],
     creditsHeading: 'クレジット & ライセンス',
-    creditsBody: 'オリジナル作品: ruminotai/perihelion (MIT License)。本Webアプリはオリジナルのゲームデザイン・作戦構造・機体コンセプトに敬意を表し、Rust/WASM・WebGPU・プロシージャル惑星シェーダー・Web Audioシンセサイザー・Cloudflare D1ランキングとして再構築したWeb版です。',
+    creditsBody: 'オリジナル作品: ruminotai/perihelion (MIT License)。惑星・天の川テクスチャ: Solar System Scope / INOVE (CC BY 4.0)。Rust/WASM・6パスHDR WebGPU/WebGL2レンダラー・Web Audioシンセサイザー・Cloudflare D1ランキングとして再構築したWeb版です。',
   },
 };

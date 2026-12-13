@@ -13,7 +13,9 @@ export const VIEW_GALLERY = 3;
 export const VIEW_CINEMA = 4;
 
 export const INSTANCE_FLOATS = 20;
-export const FX_FLOATS = 12;
+export const FX_FLOATS = 16;
+export const DEFLECTOR_FLOATS = 28;
+export const UNIFORM_FLOATS = 176;
 export const HUD_TELEMETRY_LEN = 64;
 export const MARKER_FLOATS = 10;
 
@@ -66,12 +68,17 @@ interface PerihelionExports {
   mesh_model_vertex_start(model: number): number;
   mesh_model_vertex_count(model: number): number;
   uniforms_ptr(): number;
+  uniforms_float_len(): number;
   instances_ptr(): number;
   instances_float_len(): number;
   draw_calls_ptr(): number;
   draw_calls_len(): number;
   fx_ptr(): number;
   fx_float_len(): number;
+  fx_alpha_ptr(): number;
+  fx_alpha_float_len(): number;
+  deflectors_ptr(): number;
+  deflectors_float_len(): number;
   hud_telemetry_ptr(): number;
   hud_markers_ptr(): number;
   hud_markers_float_len(): number;
@@ -203,7 +210,8 @@ export class WasmBridge {
   }
 
   public getUniforms(): Float32Array {
-    return new Float32Array(this.ex.memory.buffer, this.ex.uniforms_ptr(), 64);
+    const len = this.ex.uniforms_float_len ? this.ex.uniforms_float_len() : UNIFORM_FLOATS;
+    return new Float32Array(this.ex.memory.buffer, this.ex.uniforms_ptr(), len);
   }
 
   public getInstances(): Float32Array {
@@ -219,6 +227,16 @@ export class WasmBridge {
   public getFx(): Float32Array {
     const len = this.ex.fx_float_len();
     return len > 0 ? new Float32Array(this.ex.memory.buffer, this.ex.fx_ptr(), len) : new Float32Array(0);
+  }
+
+  public getFxAlpha(): Float32Array {
+    const len = this.ex.fx_alpha_float_len();
+    return len > 0 ? new Float32Array(this.ex.memory.buffer, this.ex.fx_alpha_ptr(), len) : new Float32Array(0);
+  }
+
+  public getDeflectors(): Float32Array {
+    const len = this.ex.deflectors_float_len();
+    return len > 0 ? new Float32Array(this.ex.memory.buffer, this.ex.deflectors_ptr(), len) : new Float32Array(0);
   }
 
   public getHudTelemetry(): Float32Array {
@@ -251,8 +269,16 @@ export interface RendererBackend {
   readonly backendName: 'WebGPU' | 'WebGL2' | 'Canvas2D';
   readonly useWgpuProjection: boolean;
   readonly isSoftwareGpu?: boolean;
+  onTextureUpdated?: () => void;
   uploadMeshes(vertices: Float32Array, ranges: ModelRange[]): void;
   resize(width: number, height: number): void;
-  render(uniforms: Float32Array, instances: Float32Array, drawCalls: Uint32Array, fx: Float32Array): void;
+  render(
+    uniforms: Float32Array,
+    instances: Float32Array,
+    drawCalls: Uint32Array,
+    fxAdd: Float32Array,
+    fxAlpha?: Float32Array,
+    deflectors?: Float32Array,
+  ): void;
   dispose(): void;
 }

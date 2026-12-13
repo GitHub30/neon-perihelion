@@ -47,7 +47,7 @@ pub extern "C" fn set_menu_preview(mission: i32, craft: i32, livery: i32) {
     e.craft = craft.clamp(0, 2);
     e.livery = livery.clamp(0, 3);
     if changed_zone {
-        e.init_battle(mission, craft, 1, 16, livery, true, 1629 + (mission as u32) * 19);
+        e.init_battle(mission, craft, 1, 36, livery, true, 1629 + (mission as u32) * 19);
     }
     e.view_mode = VIEW_MENU;
 }
@@ -234,6 +234,11 @@ pub extern "C" fn uniforms_ptr() -> *const f32 {
 }
 
 #[no_mangle]
+pub extern "C" fn uniforms_float_len() -> usize {
+    eng().uniform_buf.len()
+}
+
+#[no_mangle]
 pub extern "C" fn instances_ptr() -> *const f32 {
     eng().instance_data.as_ptr()
 }
@@ -261,6 +266,26 @@ pub extern "C" fn fx_ptr() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn fx_float_len() -> usize {
     eng().fx_data.len()
+}
+
+#[no_mangle]
+pub extern "C" fn fx_alpha_ptr() -> *const f32 {
+    eng().fx_alpha_data.as_ptr()
+}
+
+#[no_mangle]
+pub extern "C" fn fx_alpha_float_len() -> usize {
+    eng().fx_alpha_data.len()
+}
+
+#[no_mangle]
+pub extern "C" fn deflectors_ptr() -> *const f32 {
+    eng().deflector_data.as_ptr()
+}
+
+#[no_mangle]
+pub extern "C" fn deflectors_float_len() -> usize {
+    eng().deflector_data.len()
 }
 
 #[no_mangle]

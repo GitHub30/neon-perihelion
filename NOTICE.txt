@@ -4,10 +4,22 @@ Original upstream project:
   ruminotai/perihelion — https://github.com/ruminotai/perihelion
   Copyright (c) 2026 ruminotai, licensed under the MIT License.
 
-Web re-engineering (Rust/WebAssembly, WebGPU WGSL / WebGL2 shaders, procedural
-planetary rendering, procedural Web Audio synthesis, responsive UI, PWA, and
-Cloudflare Workers + D1 ranking backend) is licensed under the MIT License.
+PLANET SURFACES & STARS
+  Earth day, night and cloud maps, Moon, Mars, Jupiter, Saturn, Saturn rings, Stars + Milky Way
+  Solar System Scope / INOVE
+  https://www.solarsystemscope.com/textures/
+  Creative Commons Attribution 4.0 International (CC BY 4.0)
+  https://creativecommons.org/licenses/by/4.0/
+  Web-optimized WebP conversions with non-rendering metadata removed; shaded,
+  projected, lit, layered, and color graded in real time in WebGPU / WebGL2.
 
-No third-party copyrighted texture maps, font binaries, or audio files from the
-upstream Windows release are redistributed in this web edition; all planets,
-stars, 3D meshes, and audio effects are procedurally generated at runtime.
+HULL PLATES, STENCILS & NOISE FIELDS
+  plates.webp, stencils.webp, field.webp converted from ruminotai/perihelion (MIT License).
+
+SOUND
+  All sound effects and dynamic engine audio in this web edition are
+  synthesized in real time via the Web Audio API (no third-party WAV assets redistributed).
+
+Web re-engineering (Rust/WebAssembly, WebGPU WGSL & WebGL2 multi-pass HDR
+pipelines, responsive UI, PWA, and Cloudflare Workers + D1 ranking backend)
+is licensed under the MIT License.

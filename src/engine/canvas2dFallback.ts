@@ -24,9 +24,16 @@ export class Canvas2DRenderer implements RendererBackend {
     this.h = Math.max(1, Math.floor(height));
   }
 
-  public render(uniforms: Float32Array, instances: Float32Array, _drawCalls: Uint32Array, fx: Float32Array): void {
+  public render(
+    uniforms: Float32Array,
+    instances: Float32Array,
+    _drawCalls: Uint32Array,
+    fx: Float32Array,
+    _fxAlpha?: Float32Array,
+    _deflectors?: Float32Array,
+  ): void {
     const ctx = this.ctx;
-    const sector = Math.round(uniforms[39]);
+    const sector = Math.round(uniforms[71] ?? 0);
     const grad = ctx.createLinearGradient(0, 0, 0, this.h);
     if (sector === 1) {
       grad.addColorStop(0, '#070912');
@@ -57,7 +64,7 @@ export class Canvas2DRenderer implements RendererBackend {
       const o = i * INSTANCE_FLOATS;
       const p = project(instances[o + 12], instances[o + 13], instances[o + 14]);
       if (!p) continue;
-      const model = Math.floor(instances[o + 17]);
+      const model = Math.floor(instances[o + 17]) - 10;
       const r = Math.max(2, Math.min(36, (model >= 6 ? 1200 : 120) / p[2]));
       ctx.fillStyle = model >= 3 && model <= 5 ? '#f87171' : model === 15 ? '#fb923c' : '#93c5fd';
       ctx.beginPath();

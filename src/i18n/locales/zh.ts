@@ -256,6 +256,6 @@ export const ZH: TranslationPack = {
       { q: 'Cloudflare 全球排行榜如何防止作弊刷分？', a: '每次出击时由 Cloudflare Worker 签发 HMAC-SHA256 短期会话令牌，提交成绩时校验签名、真实耗时、击坠与得分上限、单次提交防重放与频率限制。' },
     ],
     creditsHeading: '致谢与许可协议',
-    creditsBody: '本作致敬并改编自 ruminotai/perihelion (MIT License)，采用 Rust/WASM、WebGPU/WebGL2 程序化行星着色器、Web Audio 合成音效与 Cloudflare D1 排行榜面向现代 Web 重新构建。',
+    creditsBody: '本作致敬并改编自 ruminotai/perihelion (MIT License)，行星与银河贴图来自 Solar System Scope / INOVE (CC BY 4.0)，采用 Rust/WASM、6 通道 HDR WebGPU/WebGL2 渲染管线、Web Audio 合成音效与 Cloudflare D1 排行榜面向现代 Web 重新构建。',
   },
 };

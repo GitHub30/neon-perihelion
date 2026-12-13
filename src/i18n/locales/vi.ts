@@ -256,6 +256,6 @@ export const VI: TranslationPack = {
       { q: 'Bảng xếp hạng Cloudflare ngăn chặn gian lận điểm số bằng cách nào?', a: 'Mỗi lượt xuất kích nhận mã phiên có chữ ký HMAC-SHA256 từ Cloudflare Worker. Khi gửi điểm, máy chủ xác minh chữ ký, thời gian thực tế, giới hạn điểm/số tàu hạ, chống gửi trùng và giới hạn tần suất trước khi lưu vào D1.' },
     ],
     creditsHeading: 'Ghi Công & Giấy Phép',
-    creditsBody: 'Lấy cảm hứng và chuyển thể từ ruminotai/perihelion (MIT License). Tái thiết kế cho nền tảng Web hiện đại bằng Rust/WASM, shader hành tinh WebGPU/WebGL2, tổng hợp âm thanh Web Audio và bảng xếp hạng Cloudflare D1.',
+    creditsBody: 'Lấy cảm hứng và chuyển thể từ ruminotai/perihelion (MIT License). Kết cấu hành tinh & Dải Ngân Hà từ Solar System Scope / INOVE (CC BY 4.0). Tái thiết kế cho Web bằng Rust/WASM, đồ họa HDR WebGPU/WebGL2 6 bước, âm thanh Web Audio và bảng xếp hạng Cloudflare D1.',
   },
 };

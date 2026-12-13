@@ -88,7 +88,9 @@ pub const RESULT_LOST_CONVOY: i32 = 4;
 pub const RESULT_LOST_EVAC: i32 = 5;
 
 pub const INSTANCE_FLOATS: usize = 20;
-pub const FX_FLOATS: usize = 12;
+pub const FX_FLOATS: usize = 16;
+pub const DEFLECTOR_FLOATS: usize = 28;
+pub const UNIFORM_FLOATS: usize = 176;
 pub const HUD_TELEMETRY_LEN: usize = 64;
 pub const MARKER_FLOATS: usize = 10;
 pub const MAX_MARKERS: usize = 220;
@@ -179,7 +181,21 @@ pub struct Particle {
     pub size: f32,
     pub age: f32,
     pub ttl: f32,
-    pub kind: u8, // 0 glow, 1 spark line, 2 shock ring, 3 fireball, 4 emp ring, 5 anamorphic flare
+    pub seed: f32,
+    pub kind: u8, // 0 glow, 1 spark line, 2 shock ring, 3 fireball+soot, 4 smoke, 5 anamorphic flare
+}
+
+#[derive(Clone)]
+pub struct ShieldWave {
+    pub p: Vec3,
+    pub q: Quat,
+    pub scale: Vec3,
+    pub color: Vec3,
+    pub contact: Vec3,
+    pub age: f32,
+    pub ttl: f32,
+    pub kind: u8, // 0 = hit ripple, 2 = EMP caustic sphere, 3 = boss barrier
+    pub follow_unit: i32,
 }
 
 #[derive(Clone)]
@@ -287,6 +303,7 @@ pub struct Engine {
     pub props: Vec<Landmark>,
     pub traps: Vec<Trap>,
     pub debris: Vec<Debris>,
+    pub shields: Vec<ShieldWave>,
 
     pub phase: i32,
     pub score: i32,
@@ -375,7 +392,7 @@ pub struct Engine {
     pub launch_p: Vec3,
     pub view: Quat,
 
-    // Camera output
+    // Camera & Optics output
     pub cam_eye: Vec3,
     pub cam_fwd: Vec3,
     pub cam_up: Vec3,
@@ -385,8 +402,13 @@ pub struct Engine {
     pub cam_proj: Mat4,
     pub cam_vp: Mat4,
     pub cam_inv_vp_rot: Mat4,
+    pub shadow_focus: Vec3,
     pub slip: f32,
+    pub shock: f32,
     pub exposure: f32,
+    pub lamps: [[f32; 4]; 8],
+    pub flare: [[f32; 4]; 8],
+    pub light_count: usize,
 
     // Replay ring buffer
     pub replay_buf: Vec<ReplayFrame>,
@@ -398,11 +420,13 @@ pub struct Engine {
     pub inst_buckets: [Vec<f32>; MODEL_COUNT],
     pub instance_data: Vec<f32>,
     pub draw_calls: Vec<u32>, // [model_id, first_instance, instance_count]
-    pub fx_data: Vec<f32>,
+    pub fx_data: Vec<f32>,    // additive FX (k = 0,1,2,5,6,9)
+    pub fx_alpha_data: Vec<f32>, // alpha-blended fire/soot/smoke FX (k = 3,4)
+    pub deflector_data: Vec<f32>, // hexagonal shield spheres (28 floats each)
     pub hud_telemetry: [f32; HUD_TELEMETRY_LEN],
     pub hud_markers: Vec<f32>,
     pub sfx_events: Vec<f32>,
-    pub uniform_buf: [f32; 64],
+    pub uniform_buf: [f32; UNIFORM_FLOATS],
 }
 
 impl Engine {
@@ -444,6 +468,7 @@ impl Engine {
             props: Vec::with_capacity(320),
             traps: Vec::with_capacity(48),
             debris: Vec::with_capacity(160),
+            shields: Vec::with_capacity(40),
             phase: PHASE_SCRAMBLE,
             score: 0,
             kills: 0,
@@ -530,8 +555,13 @@ impl Engine {
             cam_proj: Mat4::IDENTITY,
             cam_vp: Mat4::IDENTITY,
             cam_inv_vp_rot: Mat4::IDENTITY,
+            shadow_focus: Vec3::ZERO,
             slip: 0.0,
+            shock: 0.0,
             exposure: 1.0,
+            lamps: [[0.0; 4]; 8],
+            flare: [[0.0; 4]; 8],
+            light_count: 0,
             replay_buf: Vec::with_capacity(REPLAY_SLOTS),
             replay_head: 0,
             replay_count: 0,
@@ -540,12 +570,14 @@ impl Engine {
             instance_data: Vec::with_capacity(900 * INSTANCE_FLOATS),
             draw_calls: Vec::with_capacity(MODEL_COUNT * 3),
             fx_data: Vec::with_capacity(3200 * FX_FLOATS),
+            fx_alpha_data: Vec::with_capacity(900 * FX_FLOATS),
+            deflector_data: Vec::with_capacity(40 * DEFLECTOR_FLOATS),
             hud_telemetry: [0.0; HUD_TELEMETRY_LEN],
             hud_markers: Vec::with_capacity(MAX_MARKERS * MARKER_FLOATS),
             sfx_events: Vec::with_capacity(MAX_SFX * 4),
-            uniform_buf: [0.0; 64],
+            uniform_buf: [0.0; UNIFORM_FLOATS],
         };
-        e.init_battle(0, 0, 1, 16, 0, true, 1629);
+        e.init_battle(0, 0, 1, 36, 0, true, 1629);
         e
     }
 
@@ -692,7 +724,24 @@ impl Engine {
 
     fn part(&mut self, p: Vec3, v: Vec3, c: Vec3, size: f32, ttl: f32, kind: u8) {
         if self.sparks.len() < 1600 {
-            self.sparks.push(Particle { p, v, c, size, age: 0.0, ttl, kind });
+            let seed = self.fx_rng.f(0.0, 29.0);
+            self.sparks.push(Particle { p, v, c, size, age: 0.0, ttl, seed, kind });
+        }
+    }
+
+    fn add_shield_wave(&mut self, p: Vec3, q: Quat, scale: Vec3, color: Vec3, contact: Vec3, ttl: f32, kind: u8, follow_unit: i32) {
+        if self.shields.len() < 36 {
+            self.shields.push(ShieldWave {
+                p,
+                q,
+                scale,
+                color,
+                contact: contact.unit(Vec3::FWD),
+                age: 0.0,
+                ttl: ttl.max(0.05),
+                kind,
+                follow_unit,
+            });
         }
     }
 
@@ -722,20 +771,28 @@ impl Engine {
             let d = p.sub(self.units[0].p).len();
             self.rattle = self.rattle.max(sat(2.0 * r / (34.0 + d)));
         }
-        self.part(p, Vec3::ZERO, Vec3::new(7.5, 2.8, 0.68), r * 2.5, 0.38, 0);
-        self.part(p, Vec3::ZERO, Vec3::new(2.5, 1.05, 0.34), r * 6.5, 0.34, 5);
-        if r > 28.0 {
-            self.part(p, Vec3::ZERO, Vec3::new(1.9, 0.62, 0.22), r * 5.2, 0.44, 2);
+        self.part(p, Vec3::ZERO, Vec3::new(8.2, 3.1, 0.76), r * 2.7, 0.38, 0);
+        self.part(p, Vec3::ZERO, Vec3::new(3.2, 1.25, 0.38), r * 7.2, 0.36, 5);
+        if r > 22.0 {
+            self.part(p, Vec3::ZERO, Vec3::new(2.1, 0.68, 0.22), r * 5.6, 0.48, 2);
         }
-        let puffs = if r > 32.0 { 10 } else { 5 };
+        let puffs = if r > 32.0 { 12 } else { 6 };
         for _ in 0..puffs {
             let d = self.fx_rng.dir();
-            let f = self.fx_rng.f(0.45, 1.0);
-            let vel = d.mul(r * self.fx_rng.f(0.24, 0.62)).add(inherited.mul(0.22));
-            let ttl = self.fx_rng.f(0.68, 1.45);
-            self.part(p.add(d.mul(r * 0.22)), vel, Vec3::new(3.8, 1.35, 0.35), r * f * 0.95, ttl, 3);
+            let f = self.fx_rng.f(0.48, 1.05);
+            let vel = d.mul(r * self.fx_rng.f(0.24, 0.68)).add(inherited.mul(0.22));
+            let ttl = self.fx_rng.f(0.75, 1.65);
+            self.part(p.add(d.mul(r * 0.22)), vel, Vec3::new(1.0, 1.0, 1.0), r * f * 1.15, ttl, 3);
         }
-        let sparks = if r > 32.0 { 22 } else { 12 };
+        let smokes = if r > 32.0 { 6 } else { 3 };
+        for _ in 0..smokes {
+            let d = self.fx_rng.dir();
+            let vel = d.mul(r * self.fx_rng.f(0.32, 0.85)).add(inherited.mul(0.25));
+            let ttl = self.fx_rng.f(1.2, 2.2);
+            let sm_sz = r * self.fx_rng.f(0.65, 1.25);
+            self.part(p.add(d.mul(r * 0.3)), vel, Vec3::new(1.0, 1.0, 1.0), sm_sz, ttl, 4);
+        }
+        let sparks = if r > 32.0 { 24 } else { 14 };
         for _ in 0..sparks {
             let d = self.fx_rng.dir();
             let vel = d.mul(r * self.fx_rng.f(0.7, 5.2)).add(inherited.mul(0.25));
@@ -928,11 +985,13 @@ impl Engine {
         self.props.clear();
         self.traps.clear();
         self.debris.clear();
+        self.shields.clear();
         self.replay_buf.clear();
         self.replay_head = 0;
         self.replay_count = 0;
         self.replay_accum = 0.0;
         self.sfx_events.clear();
+        self.shock = 0.0;
 
         self.phase = PHASE_SCRAMBLE;
         self.score = 0;
@@ -1107,9 +1166,9 @@ impl Engine {
         };
         self.add_prop(MODEL_ECLIPSE, p3, 1.26, Quat::from_axis_angle(Vec3::Y, PI + 0.42), 439.0);
 
-        // Background fleet armada (28 warships in full battle / cinema, skipped in lightweight menu preview)
+        // Background fleet armada (28 warships in full battle / cinema, 12 in menu preview)
         let types = [MODEL_TRIDENT, MODEL_ECLIPSE, MODEL_ARK, MODEL_REAVER, MODEL_TENDER, MODEL_REAVER, MODEL_TRIDENT, MODEL_ECLIPSE];
-        let bg_ships = if is_demo && self.npc_count <= 20 { 4 } else { 28 };
+        let bg_ships = if is_demo && self.npc_count <= 40 { 12 } else { 28 };
         for i in 0..bg_ships {
             let model = types[(i + z) % types.len()];
             let s = self.rng.f(0.65, 2.05);
@@ -1165,8 +1224,8 @@ impl Engine {
         }
 
         // Asteroids & Saturn ring ice chunks
-        let ast_count = if is_demo && self.npc_count <= 20 {
-            16
+        let ast_count = if is_demo && self.npc_count <= 40 {
+            36
         } else if self.front() {
             210
         } else if z == 1 {
@@ -1388,6 +1447,13 @@ impl Engine {
         let d = self.shield.min(delta);
         self.shield -= d;
         self.units[0].hp -= delta - d;
+        if d > 0.5 {
+            let p0 = self.units[0].p;
+            let q0 = self.units[0].q;
+            let contact = q0.conjugate().rot_vec(source.sub(p0)).unit(Vec3::FWD);
+            let col = if self.shield < 25.0 { Vec3::new(2.8, 0.45, 0.14) } else { Vec3::new(0.24, 1.55, 3.2) };
+            self.add_shield_wave(p0, q0, Vec3::new(9.6, 5.4, 11.4), col, contact, 0.58, 0, 0);
+        }
         if self.hurt < 0.32 {
             let pitch = self.rng.f(0.89, 1.13);
             self.push_sfx(SFX_HIT_PLAYER, 0.42, pitch, 0.0);
@@ -1430,6 +1496,14 @@ impl Engine {
         }
         self.units[idx].hp -= dmg;
         self.units[idx].hit = 0.16;
+        if player && self.units[idx].hp > 0.0 {
+            let bp = self.units[idx].p;
+            let bq = self.units[idx].q;
+            let rad = self.units[idx].radius() * 1.18;
+            let contact = bq.conjugate().rot_vec(self.units[0].p.sub(bp)).unit(Vec3::FWD);
+            let col = if is_core { Vec3::new(3.1, 0.42, 0.14) } else { Vec3::new(2.2, 0.62, 0.16) };
+            self.add_shield_wave(bp, bq, Vec3::splat(rad), col, contact, 0.44, 0, idx as i32);
+        }
         if player {
             self.hit = 0.174;
             if self.tag_cd <= 0.0 {
@@ -1748,9 +1822,12 @@ impl Engine {
             self.pulse_cd = if self.craft == 2 { 8.5 } else { 11.0 };
             self.push_sfx(SFX_PULSE, 0.85, 1.0, 0.0);
             self.rattle = 0.47;
+            self.shock = 0.24;
             self.invinc = self.invinc.max(0.62);
             let me_p = self.units[0].p;
-            self.part(me_p, Vec3::ZERO, Vec3::new(0.25, 1.95, 3.6), 540.0, 0.72, 4);
+            let me_q = self.units[0].q;
+            self.part(me_p, Vec3::ZERO, Vec3::new(0.25, 1.95, 3.6), 540.0, 0.72, 2);
+            self.add_shield_wave(me_p, me_q, Vec3::splat(360.0), Vec3::new(0.22, 1.65, 3.6), Vec3::Y, 0.78, 2, -1);
             self.shield = (self.shield + 25.0).min(100.0);
             for s in &mut self.shots {
                 if s.team == 1 && s.p.sub(me_p).len_sq() < 600.0 * 600.0 {
@@ -2764,11 +2841,12 @@ impl Engine {
 
         self.step_environment(dt);
 
-        // Update particles, trails, debris
+        // Update particles, trails, debris, shield waves
+        self.shock = (self.shock - dt * 1.65).max(0.0);
         for p in &mut self.sparks {
             p.age += dt;
             p.p = p.p.add(p.v.mul(dt));
-            if p.kind == 1 || p.kind == 3 {
+            if p.kind == 1 || p.kind == 3 || p.kind == 4 {
                 p.v = p.v.mul((-dt * 1.2).exp());
             }
         }
@@ -2782,6 +2860,17 @@ impl Engine {
             d.p = d.p.add(d.v.mul(dt));
         }
         self.debris.retain(|d| d.age < d.ttl);
+        for sw in &mut self.shields {
+            sw.age += dt;
+            if sw.follow_unit >= 0 {
+                let ui = sw.follow_unit as usize;
+                if ui < self.units.len() && self.units[ui].live() {
+                    sw.p = self.units[ui].p;
+                    sw.q = self.units[ui].q;
+                }
+            }
+        }
+        self.shields.retain(|sw| sw.age < sw.ttl);
 
         // Objective progress
         if self.view_mode == VIEW_PLAY && !self.ended() {
@@ -2852,6 +2941,17 @@ impl Engine {
     }
 
     #[inline]
+    fn add_light(&mut self, pos: Vec3, col: Vec3, radius: f32) {
+        if self.light_count >= 8 || radius <= 0.01 {
+            return;
+        }
+        let i = self.light_count;
+        self.lamps[i] = [pos.x, pos.y, pos.z, 1.0 / radius];
+        self.flare[i] = [col.x, col.y, col.z, 1.0];
+        self.light_count += 1;
+    }
+
+    #[inline]
     fn push_instance(&mut self, model: usize, mat: Mat4, heat: f32, livery_code: f32, glow: f32, flash: f32) {
         if model >= MODEL_COUNT {
             return;
@@ -2865,26 +2965,140 @@ impl Engine {
     }
 
     #[inline]
-    fn push_fx(&mut self, p0: Vec3, width: f32, p1: Vec3, kind: f32, r: f32, g: f32, b: f32, a: f32) {
-        if self.fx_data.len() >= 3800 * FX_FLOATS {
+    fn push_fx_ex(
+        &mut self,
+        p0: Vec3,
+        width: f32,
+        p1: Vec3,
+        kind: f32,
+        r: f32,
+        g: f32,
+        b: f32,
+        a: f32,
+        u: f32,
+        seed: f32,
+        ratio: f32,
+        alpha_pass: bool,
+    ) {
+        let buf = if alpha_pass { &mut self.fx_alpha_data } else { &mut self.fx_data };
+        let limit = if alpha_pass { 900 } else { 3800 };
+        if buf.len() >= limit * FX_FLOATS {
             return;
         }
-        self.fx_data.extend_from_slice(&[p0.x, p0.y, p0.z, width, p1.x, p1.y, p1.z, kind, r, g, b, a]);
+        buf.extend_from_slice(&[p0.x, p0.y, p0.z, width, p1.x, p1.y, p1.z, kind, r, g, b, a, u, seed, ratio, 0.0]);
+    }
+
+    #[inline]
+    fn push_fx(&mut self, p0: Vec3, width: f32, p1: Vec3, kind: f32, r: f32, g: f32, b: f32, a: f32) {
+        self.push_fx_ex(p0, width, p1, kind, r, g, b, a, 0.0, 0.0, 1.0, false);
+    }
+
+    fn push_deflector(&mut self, p: Vec3, q: Quat, scale: Vec3, col: Vec3, contact: Vec3, age_k: f32, kind: f32) {
+        if self.deflector_data.len() >= 40 * DEFLECTOR_FLOATS {
+            return;
+        }
+        let mut m = Mat4::from_quat(q);
+        for i in 0..3 {
+            m.m[i] *= scale.x;
+            m.m[4 + i] *= scale.y;
+            m.m[8 + i] *= scale.z;
+        }
+        m.m[12] = p.x;
+        m.m[13] = p.y;
+        m.m[14] = p.z;
+        let inv_rel = q.conjugate().rot_vec(self.cam_eye.sub(p));
+        let local_obs = Vec3::new(
+            inv_rel.x / scale.x.max(0.01),
+            inv_rel.y / scale.y.max(0.01),
+            inv_rel.z / scale.z.max(0.01),
+        );
+        self.deflector_data.extend_from_slice(&m.m);
+        self.deflector_data.extend_from_slice(&[col.x, col.y, col.z, age_k]);
+        self.deflector_data.extend_from_slice(&[contact.x, contact.y, contact.z, kind]);
+        self.deflector_data.extend_from_slice(&[local_obs.x, local_obs.y, local_obs.z, 0.0]);
     }
 
     fn emit_ship_with_nozzles(&mut self, model: usize, mat: Mat4, size: f32, throttle: f32, heat: f32, flash: f32, hero: bool, livery_idx: i32) {
+        let big = model >= MODEL_ARK;
         let livery_val = if hero {
-            match livery_idx {
-                1 => 0.52, // NOCTURNE
-                2 => 0.64, // VERMILION
-                3 => 0.78, // WHITEOUT
-                _ => 0.0,  // AURORA
+            if livery_idx > 0 {
+                0.375 + (livery_idx.clamp(1, 3) as f32) * 0.125
+            } else {
+                0.0
             }
         } else {
-            0.0
+            ((((size * 157.41) as i32 + model as i32).rem_euclid(4)) as f32) * 0.125
         };
-        let code = (model as f32) + livery_val;
-        self.push_instance(model, mat, heat, code, throttle.max(0.2), flash);
+        let encoded_model = if model == MODEL_REGENT { 14 } else { model };
+        let code = 10.0 + (encoded_model as f32) + livery_val;
+        self.push_instance(model, mat, heat, code, 1.0, flash);
+
+        let ship_pos = Vec3::new(mat.m[12], mat.m[13], mat.m[14]);
+        let distance = ship_pos.sub(self.cam_eye).len();
+        let d_norm = distance / size.max(0.01);
+        let close = hero || d_norm < if big { 2400.0 } else { 220.0 };
+        let clk = self.clock;
+
+        // Articulated sub-models matching upstream renderer.h
+        if model == MODEL_WRAITH && close {
+            let m0 = mat.mul(Mat4::translate(Vec3::new(0.0, 0.0, -1.78))).mul(Mat4::rot_z(-1.21 * clk));
+            let m1 = mat.mul(Mat4::translate(Vec3::new(0.0, 0.0, 1.57))).mul(Mat4::rot_z(0.82 * clk + 0.588)).mul(Mat4::rot_x(PI));
+            self.push_instance(MODEL_PUPIL, m0, heat, 0.088, 1.0, flash);
+            self.push_instance(MODEL_PUPIL, m1, heat, 0.088, 1.0, flash);
+        }
+        if model == MODEL_ARK && d_norm < 4200.0 {
+            let dm = mat.mul(Mat4::translate(Vec3::new(-69.0, 156.0, 66.0))).mul(Mat4::rot_y(clk * 0.434));
+            self.push_instance(MODEL_UPLINK, dm, heat, 0.027, 1.0, flash);
+        }
+        if model == MODEL_TRIDENT && d_norm < 4200.0 {
+            let dm = mat.mul(Mat4::translate(Vec3::new(0.0, 118.0, 111.0))).mul(Mat4::rot_y(clk * 0.38 + 2.15)).mul(Mat4::scale(Vec3::splat(0.81)));
+            self.push_instance(MODEL_UPLINK, dm, heat, 0.027, 1.0, flash);
+        }
+        if model == MODEL_TENDER && d_norm < 4200.0 {
+            let dm = mat.mul(Mat4::translate(Vec3::new(0.0, 119.0, -163.0))).mul(Mat4::rot_y(clk * 0.253)).mul(Mat4::scale(Vec3::splat(0.72)));
+            self.push_instance(MODEL_UPLINK, dm, heat, 0.027, 1.0, flash);
+        }
+        if model == MODEL_REGENT {
+            let g0 = mat.mul(Mat4::rot_z(clk * 0.26)).mul(Mat4::rot_x(1.3 + clk * 0.56));
+            let g1 = mat.mul(Mat4::rot_z(-clk * 0.71)).mul(Mat4::rot_y(0.74)).mul(Mat4::rot_x(1.16)).mul(Mat4::scale(Vec3::splat(0.78)));
+            self.push_instance(MODEL_GIMBAL, g0, 0.0, 0.014, 1.0, 0.0);
+            self.push_instance(MODEL_GIMBAL, g1, 0.0, 0.016, 1.0, 0.0);
+        }
+        if model == MODEL_ORACLE {
+            let open = (0.5 + 0.5 * (clk * 1.68).sin()) * 0.32;
+            for k in 0..12 {
+                let u = clk * 0.31 + (k as f32) * TAU / 12.0;
+                let pm = mat.mul(Mat4::rot_z(u)).mul(Mat4::translate(Vec3::new(0.0, open * 40.0, -58.0))).mul(Mat4::rot_x(-open));
+                self.push_instance(MODEL_IRIS, pm, 0.0, 0.0063, 1.0, 0.0);
+            }
+        }
+
+        // Capital ship blinking navigation strobes + horizontal anamorphic lens flares
+        if big && d_norm < 4500.0 {
+            let mut emit_signal = |loc: Vec3, rate: f32, shift: f32, warm: bool| {
+                let pulse = fract(clk * rate + shift);
+                let d0 = (pulse - 0.27) * 22.0;
+                let d1 = (pulse - 0.412) * 32.0;
+                let strength = (-d0 * d0).exp() + (-d1 * d1).exp() * 0.57;
+                if strength < 0.03 {
+                    return;
+                }
+                let src = mat.transform_point(loc);
+                let col = if warm { Vec3::new(4.8, 0.159, 0.044) } else { Vec3::new(0.052, 2.4, 2.56) };
+                self.push_fx_ex(src, size * 18.7, src, 0.0, col.x * strength, col.y * strength, col.z * strength, 1.0, 0.0, 0.0, 1.0, false);
+                self.push_fx_ex(src, size * 61.0, src, 6.0, col.x * 0.7 * strength, col.y * 0.7 * strength, col.z * 0.7 * strength, 1.0, 0.0, 0.0, 0.05, false);
+            };
+            if model == MODEL_ARK {
+                emit_signal(Vec3::new(-74.0, 181.0, 50.0), 0.512, 0.3, true);
+                emit_signal(Vec3::new(41.0, 66.0, -96.0), 0.68, 0.64, false);
+            } else if model == MODEL_TRIDENT {
+                emit_signal(Vec3::new(0.0, 148.0, -31.0), 0.39, 0.416, false);
+            } else if model == MODEL_REAVER {
+                emit_signal(Vec3::new(0.0, 202.0, 117.0), 0.54, 0.193, true);
+            } else if model == MODEL_CROWN {
+                emit_signal(Vec3::new(0.0, 167.0, 357.0), 0.61, 0.8, true);
+            }
+        }
 
         if throttle <= 0.05 {
             return;
@@ -2896,17 +3110,33 @@ impl Engine {
             || model == MODEL_BASTION
             || model == MODEL_ORACLE
             || model == MODEL_REGENT;
-        let col = if enemy { Vec3::new(1.8, 0.24, 0.06) } else { Vec3::new(0.14, 0.72, 1.95) };
+        let col = if enemy { Vec3::new(1.0, 0.096, 0.018) } else { Vec3::new(0.046, 0.396, 1.0) };
         let z_dir = Vec3::new(mat.m[8], mat.m[9], mat.m[10]).unit(Vec3::Z);
         let nozzle_count = self.meshes.nozzles[model].len();
         for ni in 0..nozzle_count {
             let nz = self.meshes.nozzles[model][ni];
             let p = mat.transform_point(nz.pos);
+            let f = sat(self.cam_eye.sub(p).unit(Vec3::Z).dot(z_dir) * 1.25 + 0.1);
             let r = nz.r * size;
-            let k = throttle * (0.94 + 0.06 * (self.clock * 55.0 + p.x).sin());
-            let tail = p.add(z_dir.mul(r * (1.2 + k * 3.4)));
-            self.push_fx(p, r * 2.4, p, 0.0, col.x * k, col.y * k, col.z * k, 0.9);
-            self.push_fx(p, r * 1.15, tail, 1.0, col.x * (1.1 + 0.6 * k), col.y * (1.1 + 0.6 * k), col.z * (1.1 + 0.6 * k), 0.95);
+            let k = throttle * (0.94 + 0.067 * (clk * 67.0 + p.x * 0.8).sin());
+            let fac = (distance * 0.0028 / r.max(0.01)).max(1.0);
+            let glow_s = (0.49 + 0.57 * k) * f / fac.sqrt();
+            let p_glow = p.add(z_dir.mul(r * 0.44));
+            // Nozzle core glow (k = 0)
+            self.push_fx_ex(p_glow, 3.39 * r * fac, p_glow, 0.0, col.x * glow_s, col.y * glow_s, col.z * glow_s, 1.0, 0.0, 0.0, 1.0, false);
+            // Horizontal anamorphic flare on close/hero nozzles (k = 6)
+            if close && f > 0.05 {
+                let p_fl = p.add(z_dir.mul(r * 0.43));
+                self.push_fx_ex(p_fl, r * 6.2, p_fl, 6.0, col.x * f * 0.56, col.y * f * 0.56, col.z * f * 0.56, 1.0, 0.0, 0.0, 0.091, false);
+            }
+            // Supersonic Mach-diamond afterburner plume (k = 2)
+            let tail = p.add(z_dir.mul(r * (1.16 + k * 3.71)));
+            let p_amp = 1.4 + 0.68 * k;
+            self.push_fx_ex(p, r * 1.48, tail, 2.0, col.x * p_amp, col.y * p_amp, col.z * p_amp, 1.0, clk * 2.0, nz.pos.x, 1.0, false);
+            // Real-time dynamic point light from hero engines illuminating fuselage & wings
+            if hero && f > 0.08 {
+                self.add_light(p.add(z_dir.mul(r * 0.83)), col.mul(1.82 * throttle), 3.65 * r);
+            }
         }
     }
 
@@ -2941,7 +3171,12 @@ impl Engine {
         self.instance_data.clear();
         self.draw_calls.clear();
         self.fx_data.clear();
+        self.fx_alpha_data.clear();
+        self.deflector_data.clear();
         self.hud_markers.clear();
+        self.light_count = 0;
+        self.lamps = [[0.0; 4]; 8];
+        self.flare = [[0.0; 4]; 8];
         self.slip = 0.0;
         self.exposure = 1.0;
 
@@ -2970,22 +3205,38 @@ impl Engine {
                     self.gallery_pitch.sin() * dist,
                     self.gallery_yaw.cos() * cp * dist,
                 );
+                self.shadow_focus = Vec3::ZERO;
                 self.set_camera(eye, Vec3::ZERO, Vec3::Y, 44.0);
-                self.emit_ship_with_nozzles(m, Mat4::IDENTITY, 1.0, 0.85, 0.0, 0.0, m < 3, self.livery);
+                self.emit_ship_with_nozzles(m, Mat4::IDENTITY, 1.0, 0.92, 0.0, 0.0, m < 3, self.livery);
             }
             VIEW_MENU => {
                 let p = Vec3::new(0.0, 146.0, 1335.0);
                 let t = self.clock;
-                let angle = 0.794 + (t * 0.14).sin() * 0.28;
-                let elev = 0.196 + 0.062 * (t * 0.21).cos();
-                let eye = p.add(Vec3::new(-5.5, 2.4, 24.5));
-                let look = p.add(Vec3::new(-3.2, -0.4, 0.0));
-                self.set_camera(eye, look, Vec3::Y, 40.0);
+                let angle = 0.76 + (t * 0.14).sin() * 0.24;
+                let elev = 0.18 + 0.055 * (t * 0.21).cos();
+                // Frame hero craft cleanly in the open right 62% viewport on desktop,
+                // or centered above the bottom action dock on portrait mobile.
+                let (eye, look, fov) = if self.aspect > 1.15 {
+                    let shift = if self.aspect > 1.45 { -4.4 } else { -3.3 };
+                    (
+                        p.add(Vec3::new(-4.5, 2.7, 26.2)),
+                        p.add(Vec3::new(shift, -0.55, 0.0)),
+                        40.0,
+                    )
+                } else {
+                    (
+                        p.add(Vec3::new(-2.2, 3.8, 28.5)),
+                        p.add(Vec3::new(0.0, -2.4, 0.0)),
+                        44.0,
+                    )
+                };
+                self.shadow_focus = p;
+                self.set_camera(eye, look, Vec3::Y, fov);
 
                 let q = Quat::from_axis_angle(Vec3::Y, angle)
                     .mul(Quat::from_axis_angle(Vec3::X, elev))
-                    .mul(Quat::from_axis_angle(Vec3::Z, 0.34 + 0.08 * (t * 0.22).sin()));
-                self.emit_ship_with_nozzles(self.craft as usize, Mat4::pose(p, q, 0.92), 0.92, 0.88, 0.0, 0.0, true, self.livery);
+                    .mul(Quat::from_axis_angle(Vec3::Z, 0.30 + 0.07 * (t * 0.22).sin()));
+                self.emit_ship_with_nozzles(self.craft as usize, Mat4::pose(p, q, 0.96), 0.96, 0.95, 0.0, 0.0, true, self.livery);
                 self.emit_live_world(false);
             }
             VIEW_CINEMA => {
@@ -2994,6 +3245,7 @@ impl Engine {
                 let focus = if self.cinema_shot % 2 == 0 { self.boss } else { self.port };
                 let dist = if self.cinema_shot % 2 == 0 { 950.0 } else { 780.0 };
                 let eye = focus.add(Vec3::new(ang.cos() * dist, 180.0 + (t * 0.3).sin() * 110.0, ang.sin() * dist));
+                self.shadow_focus = focus;
                 self.set_camera(eye, focus, Vec3::Y, 50.0);
                 self.emit_live_world(false);
             }
@@ -3014,6 +3266,7 @@ impl Engine {
                         self.photo_pitch.sin() * self.photo_dist,
                         self.photo_yaw.cos() * cp * self.photo_dist,
                     ));
+                    self.shadow_focus = focus;
                     self.set_camera(eye, focus, Vec3::Y, self.photo_fov);
                     if snap.boss_live {
                         let bm = BOSS_MODELS[(snap.zone.clamp(0, 3)) as usize];
@@ -3031,17 +3284,26 @@ impl Engine {
                         let c = if *homing { Vec3::new(4.0, 1.7, 0.4) } else if *team == 1 { Vec3::new(5.0, 0.25, 0.07) } else { Vec3::new(0.2, 3.6, 5.8) };
                         self.push_fx(tail, if *owner < 0 { 4.2 } else { 1.4 }, *p, 1.0, c.x, c.y, c.z, 1.0);
                     }
-                    for (p, c, sz, k, kind) in &snap.sparks {
+                    for (idx_sp, (p, c, sz, k, kind)) in snap.sparks.iter().enumerate() {
                         let fade = (1.0 - k).max(0.0);
-                        self.push_fx(*p, *sz * (0.4 + k), *p, *kind as f32, c.x * fade, c.y * fade, c.z * fade, fade);
+                        let seed = (idx_sp as f32) * 1.73;
+                        if *kind == 3 || *kind == 4 {
+                            self.push_fx_ex(*p, *sz * (0.28 + k.sqrt() * 0.95), *p, *kind as f32, 1.0, 1.0, 1.0, 0.92, *k, seed, 1.0, true);
+                        } else {
+                            let fk = if *kind == 2 { 5.0 } else if *kind == 5 { 6.0 } else { *kind as f32 };
+                            let ratio = if *kind == 5 { 0.08 } else { 1.0 };
+                            self.push_fx_ex(*p, *sz * (0.4 + k), *p, fk, c.x * fade, c.y * fade, c.z * fade, fade, *k, seed, ratio, false);
+                        }
                     }
                 } else {
+                    self.shadow_focus = self.units[0].p;
                     self.setup_play_camera();
                     self.emit_live_world(true);
                 }
             }
             _ => {
                 // VIEW_PLAY
+                self.shadow_focus = if self.collapse_view() { self.boss } else { self.units[0].p };
                 self.setup_play_camera();
                 self.emit_live_world(true);
                 self.build_hud_data();
@@ -3059,11 +3321,12 @@ impl Engine {
             }
         }
 
-        // 3. Pack Scene Uniforms for Sky & Hull shaders
-        let (sun, planet_dir, key_col, fill_col, tint) = match sector {
+        // 3. Sector celestial & lighting configuration (exact upstream renderer.h lines 106-118)
+        let (sun, planet_dir, moon_dir, key_col, fill_col, tint) = match sector {
             1 => (
                 Vec3::new(0.79, 0.36, -0.60).unit(Vec3::Y),
                 Vec3::new(-0.92, -0.71, -0.70).unit(Vec3::FWD).mul(1.33),
+                Vec3::new(0.91, 0.56, -1.0).unit(Vec3::FWD).mul(5.9),
                 Vec3::new(2.82, 1.72, 0.94),
                 Vec3::new(0.41, 0.176, 0.107),
                 Vec3::new(1.04, 0.24, 0.048),
@@ -3071,6 +3334,7 @@ impl Engine {
             2 => (
                 Vec3::new(-0.81, 0.21, -0.46).unit(Vec3::Y),
                 Vec3::new(0.97, 0.45, -1.21).unit(Vec3::FWD).mul(1.42),
+                Vec3::new(-0.4, -1.0, -0.46).unit(Vec3::FWD).mul(1.15),
                 Vec3::new(2.86, 2.31, 1.67),
                 Vec3::new(0.165, 0.21, 0.43),
                 Vec3::new(0.42, 0.21, 0.84),
@@ -3078,40 +3342,77 @@ impl Engine {
             3 => (
                 Vec3::new(0.781, 0.338, 0.445).unit(Vec3::Y),
                 Vec3::new(-0.498, 0.26, -1.92).unit(Vec3::FWD).mul(2.749),
-                Vec3::new(2.47, 2.13, 1.60),
+                Vec3::new(0.86, -0.56, -1.0).unit(Vec3::FWD).mul(6.56),
+                Vec3::new(2.471, 2.136, 1.604),
                 Vec3::new(0.142, 0.287, 0.391),
                 Vec3::new(0.29, 0.81, 0.754),
             ),
             _ => (
                 Vec3::new(-0.61, 0.48, -0.66).unit(Vec3::Y),
                 Vec3::new(-0.22, -1.0, -0.323).unit(Vec3::FWD).mul(1.054),
+                Vec3::new(0.61, 0.33, -1.0).unit(Vec3::FWD).mul(8.9),
                 Vec3::new(2.51, 2.05, 1.57),
                 Vec3::new(0.134, 0.233, 0.394),
                 Vec3::new(0.64, 0.25, 0.137),
             ),
         };
 
-        // uniform_buf layout (64 floats = 256 bytes, 16-byte aligned for WGSL):
-        // [0..16]  vp (mat4)
-        // [16..32] inv_vp_rot (mat4) — cols: right*halfW, up*halfH, fwd, 0
-        // [32..36] eye.xyz, time
-        // [36..40] sun.xyz, sector
-        // [40..44] planet.xyz, slip
-        // [44..48] key_col.xyz, exposure
-        // [48..52] fill_col.xyz, impact
-        // [52..56] tint.xyz, boost
-        // [56..60] cam_right.xyz, aspect
-        // [60..64] cam_up.xyz, fov_rad
+        // 4. Dual Cascaded Shadow Map Matrices (near r=44 around hero/focus, far r=1360 ahead of camera)
+        let make_shadow = |center: Vec3, r: f32| -> Mat4 {
+            let light_eye = center.add(sun.mul(r * 2.5));
+            let view = Mat4::look_at(light_eye, center, Vec3::Y);
+            let proj = if self.use_wgpu_proj {
+                Mat4::ortho_wgpu(-r, r, -r, r, 0.1, r * 5.0)
+            } else {
+                Mat4::ortho_gl(-r, r, -r, r, 0.1, r * 5.0)
+            };
+            proj.mul(view)
+        };
+        let near_r = if self.view_mode == VIEW_GALLERY {
+            self.meshes.ranges[self.gallery_model.min(MODEL_COUNT - 1)].bound_radius.max(18.0) * 1.45
+        } else {
+            44.0
+        };
+        let shadow1 = make_shadow(self.shadow_focus, near_r);
+        let shadow2 = make_shadow(self.cam_eye.add(self.cam_fwd.mul(511.0)), 1360.0);
+
+        // 5. Project Solar Disk to NDC for depth-masked volumetric god rays & lens optics
+        // Directional projection: vp * vec4(sun, 0.0)
+        let lamp = [
+            self.cam_vp.m[0] * sun.x + self.cam_vp.m[4] * sun.y + self.cam_vp.m[8] * sun.z,
+            self.cam_vp.m[1] * sun.x + self.cam_vp.m[5] * sun.y + self.cam_vp.m[9] * sun.z,
+            self.cam_vp.m[2] * sun.x + self.cam_vp.m[6] * sun.y + self.cam_vp.m[10] * sun.z,
+            self.cam_vp.m[3] * sun.x + self.cam_vp.m[7] * sun.y + self.cam_vp.m[11] * sun.z,
+        ];
+        let sun_vis = lamp[3] > 0.001 && lamp[0].abs().max(lamp[1].abs()) < lamp[3] * 1.05;
+        let (sun_ndc_x, sun_ndc_y) = if lamp[3] > 0.001 {
+            (lamp[0] / lamp[3], lamp[1] / lamp[3])
+        } else {
+            (2.0, 2.0)
+        };
+        let film = if self.view_mode == VIEW_CINEMA || self.collapse_view() { 1.0 } else { 0.0 };
+
+        // 6. Pack 176 floats (704 bytes = 44 x vec4) into uniform_buf
         self.uniform_buf[0..16].copy_from_slice(&self.cam_vp.m);
         self.uniform_buf[16..32].copy_from_slice(&self.cam_inv_vp_rot.m);
-        self.uniform_buf[32..36].copy_from_slice(&[self.cam_eye.x, self.cam_eye.y, self.cam_eye.z, self.clock]);
-        self.uniform_buf[36..40].copy_from_slice(&[sun.x, sun.y, sun.z, sector as f32]);
-        self.uniform_buf[40..44].copy_from_slice(&[planet_dir.x, planet_dir.y, planet_dir.z, self.slip]);
-        self.uniform_buf[44..48].copy_from_slice(&[key_col.x, key_col.y, key_col.z, self.exposure]);
-        self.uniform_buf[48..52].copy_from_slice(&[fill_col.x, fill_col.y, fill_col.z, self.hurt * if self.shield > 0.0 { 0.45 } else { 1.0 }]);
-        self.uniform_buf[52..56].copy_from_slice(&[tint.x, tint.y, tint.z, self.boost * 0.65]);
-        self.uniform_buf[56..60].copy_from_slice(&[self.cam_right.x, self.cam_right.y, self.cam_right.z, self.aspect]);
-        self.uniform_buf[60..64].copy_from_slice(&[self.cam_up.x, self.cam_up.y, self.cam_up.z, self.cam_fov.to_radians()]);
+        self.uniform_buf[32..48].copy_from_slice(&shadow1.m);
+        self.uniform_buf[48..64].copy_from_slice(&shadow2.m);
+        self.uniform_buf[64..68].copy_from_slice(&[self.cam_eye.x, self.cam_eye.y, self.cam_eye.z, self.clock]);
+        self.uniform_buf[68..72].copy_from_slice(&[sun.x, sun.y, sun.z, sector as f32]);
+        self.uniform_buf[72..76].copy_from_slice(&[planet_dir.x, planet_dir.y, planet_dir.z, self.slip]);
+        self.uniform_buf[76..80].copy_from_slice(&[moon_dir.x, moon_dir.y, moon_dir.z, self.exposure]);
+        self.uniform_buf[80..84].copy_from_slice(&[key_col.x, key_col.y, key_col.z, self.hurt * if self.shield > 0.0 { 0.45 } else { 1.0 }]);
+        self.uniform_buf[84..88].copy_from_slice(&[fill_col.x, fill_col.y, fill_col.z, self.boost * 0.72]);
+        self.uniform_buf[88..92].copy_from_slice(&[tint.x, tint.y, tint.z, self.shock]);
+        self.uniform_buf[92..96].copy_from_slice(&[self.cam_right.x, self.cam_right.y, self.cam_right.z, self.aspect]);
+        self.uniform_buf[96..100].copy_from_slice(&[self.cam_up.x, self.cam_up.y, self.cam_up.z, 0.35]);
+        self.uniform_buf[100..104].copy_from_slice(&[sun_ndc_x, sun_ndc_y, if sun_vis { 1.0 } else { 0.0 }, self.light_count as f32]);
+        self.uniform_buf[104..108].copy_from_slice(&[1.0, film, self.cam_fov.to_radians(), 0.0]);
+        for i in 0..8 {
+            self.uniform_buf[108 + i * 4..112 + i * 4].copy_from_slice(&self.lamps[i]);
+            self.uniform_buf[140 + i * 4..144 + i * 4].copy_from_slice(&self.flare[i]);
+        }
+        self.uniform_buf[172..176].copy_from_slice(&[self.view_mode as f32, 0.0, 0.0, 0.0]);
     }
 
     fn replay_sample_index(&self) -> usize {
@@ -3188,6 +3489,7 @@ impl Engine {
             if !self.is_endless() && self.phase < PHASE_DUEL && !self.front() {
                 let cp = self.boss_point(Vec3::new(0.0, 4.0, 4.0));
                 self.push_fx(cp, 195.0, cp, 0.0, 0.95, 0.12, 0.05, 0.85);
+                self.push_deflector(cp, q, Vec3::splat(255.0), Vec3::new(2.1, 0.24, 0.08), Vec3::Y, self.clock, 3.0);
             }
         }
 
@@ -3207,9 +3509,9 @@ impl Engine {
                 if dist / sz > 240.0 {
                     continue;
                 }
-                self.push_instance(MODEL_ROCK, mat, 0.0, MODEL_ROCK as f32, 0.0, 0.0);
+                self.push_instance(MODEL_ROCK, mat, 0.0, 0.048, 0.0, 0.0);
             } else if kind == MODEL_HALO {
-                self.push_instance(MODEL_HALO, mat, 0.0, MODEL_HALO as f32, 1.0, 0.0);
+                self.push_instance(MODEL_HALO, mat, 0.0, 10.0 + MODEL_HALO as f32, 1.0, 0.0);
             } else {
                 let hp_s = if self.front() && idx < 8 { self.strength(idx) } else { 1.0 };
                 let burn = if self.front() && idx < 8 { sat(1.0 - hp_s * 1.4) * 0.5 } else { 0.0 };
@@ -3233,7 +3535,7 @@ impl Engine {
             let hp = self.units[i].hp;
             let max_hp = self.units[i].max_hp;
             if model == MODEL_CORE {
-                self.push_instance(MODEL_CORE, Mat4::pose(p, q, sz), 0.15, MODEL_CORE as f32, 1.2, hit * 5.0);
+                self.push_instance(MODEL_CORE, Mat4::pose(p, q, sz), 0.15, 10.0 + MODEL_CORE as f32, 1.2, hit * 5.0);
                 self.push_fx(p, 118.0 * sz, p, 0.0, 2.2, 0.32, 0.06, 0.95);
             } else {
                 let thr = if stun > 0.0 { 0.15 } else { 1.0 };
@@ -3253,9 +3555,9 @@ impl Engine {
                 let active_hoop = j == self.gate_index;
                 let r = if self.mission == 1 { 205.0 } else { 176.0 };
                 let mult = if active_hoop { 1.0 } else { 0.22 };
-                self.push_fx(p, r, p, 2.0, 0.12 * mult, 2.6 * mult, 4.1 * mult, 0.95 * mult);
+                self.push_fx(p, r, p, 5.0, 0.12 * mult, 2.6 * mult, 4.1 * mult, 0.95 * mult);
                 if self.mission == 1 {
-                    self.push_instance(MODEL_CORE, Mat4::pose(p, Quat::from_axis_angle(Vec3::Y, self.clock * 1.1), 0.55), 0.0, MODEL_CORE as f32, 1.0, 0.0);
+                    self.push_instance(MODEL_CORE, Mat4::pose(p, Quat::from_axis_angle(Vec3::Y, self.clock * 1.1), 0.55), 0.0, 10.0 + MODEL_CORE as f32, 1.0, 0.0);
                 }
             }
         }
@@ -3265,7 +3567,7 @@ impl Engine {
             let d = &self.debris[idx];
             let mat = Mat4::pose(d.p, Quat::from_axis_angle(d.axis, d.age * 4.0), d.size);
             let heat = sat(1.0 - d.age);
-            self.push_instance(MODEL_DEBRIS, mat, heat, MODEL_DEBRIS as f32, 0.0, 0.0);
+            self.push_instance(MODEL_DEBRIS, mat, heat, 0.08, 0.0, 0.0);
         }
 
         // Shots (laser bolts & homing missiles)
@@ -3312,30 +3614,71 @@ impl Engine {
             self.push_fx(ep, if ekind > 0 { 48.0 } else { 130.0 }, ep, 0.0, c.x * power, c.y * power, c.z * power, 0.9);
         }
 
-        // Contrails
+        // Contrails (ribbon kind = 9)
         for idx in 0..self.trails.len() {
             let tr = &self.trails[idx];
             let k = sat(tr.life / tr.ttl.max(0.01));
-            self.push_fx(tr.a, tr.w * k, tr.b, 1.0, tr.c.x * k, tr.c.y * k, tr.c.z * k, k * 0.7);
+            self.push_fx(tr.a, tr.w * k, tr.b, 9.0, tr.c.x * k, tr.c.y * k, tr.c.z * k, k * 0.72);
         }
 
-        // Particles (sparks, fireballs, shockwaves, EMP, anamorphic flares)
-        for idx in 0..self.sparks.len() {
-            let e = &self.sparks[idx];
-            let k = sat(e.age / e.ttl.max(0.01));
+        // Particles: split into ALPHA fire+soot/smoke (k=3,4) & ADDITIVE glows/sparks/rings/flares
+        let n_sparks = self.sparks.len();
+        for idx in 0..n_sparks {
+            let ep = self.sparks[idx].p;
+            let ev = self.sparks[idx].v;
+            let ec = self.sparks[idx].c;
+            let esz = self.sparks[idx].size;
+            let eage = self.sparks[idx].age;
+            let ettl = self.sparks[idx].ttl;
+            let eseed = self.sparks[idx].seed;
+            let ekind = self.sparks[idx].kind;
+            let k = sat(eage / ettl.max(0.01));
             let inv = 1.0 - k;
-            match e.kind {
-                0 => self.push_fx(e.p, e.size * (0.45 + k), e.p, 0.0, e.c.x * inv * inv, e.c.y * inv * inv, e.c.z * inv * inv, inv),
-                1 => {
-                    let tail = e.p.sub(e.v.mul(0.068));
-                    let w = e.size.max(e.p.sub(self.cam_eye).len() * 0.0017);
-                    self.push_fx(tail, w, e.p, 1.0, e.c.x * inv, e.c.y * inv, e.c.z * inv, inv);
+            match ekind {
+                0 => {
+                    let s2 = inv * inv;
+                    self.push_fx_ex(ep, esz * (0.45 + k), ep, 0.0, ec.x * s2, ec.y * s2, ec.z * s2, 1.0, k, eseed, 1.0, false);
+                    if esz > 24.0 && s2 > 0.2 && ep.sub(self.cam_eye).len_sq() < 1600.0 * 1600.0 {
+                        self.add_light(ep, ec.mul(0.55 * s2), esz * 4.5);
+                    }
                 }
-                2 => self.push_fx(e.p, e.size * (0.18 + k.sqrt()), e.p, 2.0, e.c.x * inv * inv, e.c.y * inv * inv, e.c.z * inv * inv, inv),
-                3 => self.push_fx(e.p, e.size * (0.28 + k.sqrt() * 0.92), e.p, 3.0, e.c.x * inv, e.c.y * inv * inv, e.c.z * inv * inv * inv, inv * 0.85),
-                4 => self.push_fx(e.p, e.size * (0.04 + 1.0 - inv * inv), e.p, 4.0, e.c.x * inv, e.c.y * inv, e.c.z * inv, inv),
-                _ => self.push_fx(e.p, e.size, e.p, 5.0, e.c.x * inv * inv, e.c.y * inv * inv, e.c.z * inv * inv, inv),
+                1 => {
+                    let tail = ep.sub(ev.mul(0.068));
+                    let w = esz.max(ep.sub(self.cam_eye).len() * 0.0017);
+                    self.push_fx_ex(tail, w, ep, 1.0, ec.x * inv, ec.y * inv, ec.z * inv, inv, k, eseed, 1.0, false);
+                }
+                2 => {
+                    // Expanding thin shockwave ring (upstream k = 5)
+                    let s2 = inv * inv;
+                    self.push_fx_ex(ep, esz * (0.18 + k.sqrt()), ep, 5.0, ec.x * s2, ec.y * s2, ec.z * s2, 1.0, k, eseed, 1.0, false);
+                }
+                3 => {
+                    // Alpha-blended turbulent billowing fire + soot (upstream k = 3)
+                    self.push_fx_ex(ep, esz * (0.32 + k.sqrt() * 1.15), ep, 3.0, ec.x, ec.y, ec.z, 0.96, k, eseed, 1.0, true);
+                }
+                4 => {
+                    // Alpha-blended dark trailing soot smoke (upstream k = 4)
+                    self.push_fx_ex(ep, esz * (0.42 + k.sqrt() * 1.35), ep, 4.0, ec.x, ec.y, ec.z, 0.72 * inv, k, eseed, 1.0, true);
+                }
+                _ => {
+                    // Horizontal anamorphic explosion flare (upstream k = 6, ratio = 0.075)
+                    let s2 = inv * inv;
+                    self.push_fx_ex(ep, esz, ep, 6.0, ec.x * s2, ec.y * s2, ec.z * s2, 1.0, k, eseed, 0.075, false);
+                }
             }
+        }
+
+        // Active deflector shield ripples & EMP pulse spheres
+        let n_sh = self.shields.len();
+        for idx in 0..n_sh {
+            let sw = self.shields[idx].clone();
+            let k = sat(sw.age / sw.ttl.max(0.01));
+            let scale = if sw.kind == 2 {
+                sw.scale.mul(0.08 + 0.92 * k.sqrt())
+            } else {
+                sw.scale
+            };
+            self.push_deflector(sw.p, sw.q, scale, sw.color, sw.contact, k, sw.kind as f32);
         }
 
         // Boost speed lines

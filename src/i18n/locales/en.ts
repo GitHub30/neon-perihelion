@@ -256,6 +256,6 @@ export const EN: TranslationPack = {
       { q: 'How does the Cloudflare global ranking prevent fake scores?', a: 'Each sortie acquires a short-lived HMAC-SHA256 signed session token from our Cloudflare Worker. On submission, the server verifies signature integrity, real elapsed time, kill/score bounds, single-use run IDs, and rate limits before writing to D1.' },
     ],
     creditsHeading: 'Credits & Attribution',
-    creditsBody: 'Inspired by and adapted from ruminotai/perihelion (MIT License). Re-engineered for the modern web using Rust/WASM, WebGPU/WebGL2 procedural planetary shaders, Web Audio synthesis, and Cloudflare D1 rankings.',
+    creditsBody: 'Inspired by and adapted from ruminotai/perihelion (MIT License). Planetary & Milky Way textures by Solar System Scope / INOVE (CC BY 4.0). Re-engineered for the modern web with Rust/WASM, 6-pass HDR WebGPU/WebGL2 rendering, Web Audio synthesis, and Cloudflare D1 rankings.',
   },
 };

@@ -427,6 +427,51 @@ impl Mat4 {
             ],
         }
     }
+
+    #[inline]
+    pub fn rot_x(a: f32) -> Self {
+        Self::from_quat(Quat::from_axis_angle(Vec3::X, a))
+    }
+
+    #[inline]
+    pub fn rot_y(a: f32) -> Self {
+        Self::from_quat(Quat::from_axis_angle(Vec3::Y, a))
+    }
+
+    #[inline]
+    pub fn rot_z(a: f32) -> Self {
+        Self::from_quat(Quat::from_axis_angle(Vec3::Z, a))
+    }
+
+    /// Orthographic shadow projection for OpenGL/WebGL2 NDC Z in [-1, 1].
+    pub fn ortho_gl(l: f32, r: f32, b: f32, t: f32, near: f32, far: f32) -> Self {
+        let rl = 1.0 / (r - l);
+        let tb = 1.0 / (t - b);
+        let fn_inv = 1.0 / (far - near);
+        Self {
+            m: [
+                2.0 * rl, 0.0, 0.0, 0.0,
+                0.0, 2.0 * tb, 0.0, 0.0,
+                0.0, 0.0, -2.0 * fn_inv, 0.0,
+                -(r + l) * rl, -(t + b) * tb, -(far + near) * fn_inv, 1.0,
+            ],
+        }
+    }
+
+    /// Orthographic shadow projection for WebGPU NDC Z in [0, 1].
+    pub fn ortho_wgpu(l: f32, r: f32, b: f32, t: f32, near: f32, far: f32) -> Self {
+        let rl = 1.0 / (r - l);
+        let tb = 1.0 / (t - b);
+        let fn_inv = 1.0 / (far - near);
+        Self {
+            m: [
+                2.0 * rl, 0.0, 0.0, 0.0,
+                0.0, 2.0 * tb, 0.0, 0.0,
+                0.0, 0.0, -fn_inv, 0.0,
+                -(r + l) * rl, -(t + b) * tb, -near * fn_inv, 1.0,
+            ],
+        }
+    }
 }
 
 #[derive(Copy, Clone, Debug)]

@@ -256,6 +256,6 @@ export const KO: TranslationPack = {
       { q: 'Cloudflare 글로벌 랭킹의 부정 행위 방지는 어떻게 작동하나요?', a: '출격 시 Cloudflare Worker가 HMAC-SHA256 서명 세션 토큰을 발급하고, 제출 시 서명 무결성, 실제 경과 시간, 격추·점수 상한, 중복 제출 방지 및 속도 제한을 검증합니다.' },
     ],
     creditsHeading: '크레딧 및 라이선스',
-    creditsBody: '원작: ruminotai/perihelion (MIT License). 원작의 게임 디자인과 작전 구성에 경의를 표하며 Rust/WASM, WebGPU/WebGL2 절차적 행성 셰이더, Web Audio 신시사이저, Cloudflare D1 랭킹으로 웹에 맞게 재구축했습니다.',
+    creditsBody: '원작: ruminotai/perihelion (MIT License). 행성 및 은하수 텍스처: Solar System Scope / INOVE (CC BY 4.0). Rust/WASM, 6패스 HDR WebGPU/WebGL2 렌더러, Web Audio 신시사이저, Cloudflare D1 랭킹으로 웹에 맞게 재구축했습니다.',
   },
 };

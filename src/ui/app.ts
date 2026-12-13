@@ -392,23 +392,26 @@ export class PerihelionApp {
     this.engineBootPromise = (async () => {
       let backend: RendererBackend | null = null;
       if (typeof navigator !== 'undefined' && 'gpu' in navigator && navigator.gpu) {
-        const { WebGPURenderer } = await import('../engine/webgpuRenderer');
-        backend = await WebGPURenderer.tryCreate(this.glCanvas);
+        const { WebGpuRenderer } = await import('../engine/webgpuRenderer');
+        backend = await WebGpuRenderer.create(this.glCanvas);
       }
       if (!backend) {
-        const { WebGL2Renderer } = await import('../engine/webgl2Renderer');
-        backend = WebGL2Renderer.tryCreate(this.glCanvas);
+        const { WebGl2Renderer } = await import('../engine/webgl2Renderer');
+        backend = WebGl2Renderer.create(this.glCanvas);
       }
       if (!backend) {
         const { Canvas2DRenderer } = await import('../engine/canvas2dFallback');
         backend = new Canvas2DRenderer(this.glCanvas);
       }
       this.renderer = backend;
+      backend.onTextureUpdated = () => {
+        this.menuDirty = true;
+      };
       document.body.classList.toggle('is-soft-gpu', Boolean(backend.isSoftwareGpu));
 
       const badge = document.getElementById('engine-badge');
       if (badge) {
-        badge.textContent = `${backend.backendName} · Rust/WASM`;
+        badge.textContent = `${backend.backendName} HDR · Rust/WASM`;
       }
 
       await yieldSlice();
@@ -436,11 +439,12 @@ export class PerihelionApp {
     const cssH = this.page === 'menu' ? Math.max(window.innerHeight, stage?.clientHeight || window.innerHeight) : window.innerHeight;
     const rawDpr = window.devicePixelRatio || 1;
     const soft = Boolean(this.renderer?.isSoftwareGpu);
-    let dpr = Math.min(rawDpr, this.page === 'play' ? 2 : 1.25);
+    let dpr = Math.min(rawDpr, 2.0);
     if (soft) {
-      dpr = Math.min(0.55, (this.page === 'play' ? 680 : 420) / Math.max(1, cssW));
-    } else if (this.page === 'menu' && cssW * dpr > 1440) {
-      dpr = 1440 / cssW;
+      const capW = this.page === 'play' ? 1024 : 1280;
+      dpr = Math.min(1.0, capW / Math.max(1, cssW));
+    } else if (cssW * dpr > 3840) {
+      dpr = 3840 / cssW;
     }
     const pw = Math.max(1, Math.floor(cssW * dpr));
     const ph = Math.max(1, Math.floor(cssH * dpr));
@@ -749,6 +753,7 @@ export class PerihelionApp {
           </div>
           <div>
             <a href="https://github.com/ruminotai/perihelion" target="_blank" rel="noopener noreferrer">ruminotai/perihelion</a> ·
+            <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope (CC BY 4.0)</a> ·
             <a href="https://github.com/GitHub30/neon-perihelion" target="_blank" rel="noopener noreferrer">GitHub30/neon-perihelion</a> ·
             <a href="./llms.txt">llms.txt</a>
           </div>
@@ -1751,7 +1756,9 @@ export class PerihelionApp {
     const instances = this.wasm.getInstances();
     const drawCalls = this.wasm.getDrawCalls();
     const fx = this.wasm.getFx();
-    this.renderer.render(uniforms, instances, drawCalls, fx);
+    const fxAlpha = this.wasm.getFxAlpha();
+    const deflectors = this.wasm.getDeflectors();
+    this.renderer.render(uniforms, instances, drawCalls, fx, fxAlpha, deflectors);
     if (!this.glCanvas.classList.contains('is-ready')) {
       this.glCanvas.classList.add('is-ready');
     }
